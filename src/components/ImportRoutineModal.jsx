@@ -9,6 +9,7 @@ import {
   X,
 } from 'lucide-react'
 import ProgressPicker from './ProgressPicker.jsx'
+import RecommendedBadge from './RecommendedBadge.jsx'
 import { normalizeImportedRoutine } from './RoutineImporter.jsx'
 import { readFileAsText } from '../lib/backup.js'
 import { autofillRoutineWeights } from '../lib/exerciseWeights.js'
@@ -232,7 +233,10 @@ export default function ImportRoutineModal({
       >
         <header className="import-modal__head">
           <div>
-            <span className="import-modal__kicker">Nueva rutina</span>
+            <div className="import-modal__eyebrow">
+              <span className="import-modal__kicker">Nueva rutina</span>
+              <RecommendedBadge />
+            </div>
             <h2 id="import-modal-title">Cargá tu rutina en 3 pasos</h2>
           </div>
           <button

@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import Brand from './Brand.jsx'
 import ProgressPicker from './ProgressPicker.jsx'
+import RecommendedBadge from './RecommendedBadge.jsx'
 import RoutineImporter from './RoutineImporter.jsx'
 import { useToast } from './Toast.jsx'
 import { useStore } from '../state/store.jsx'
@@ -227,7 +228,7 @@ export default function OnboardingRoutineScreen({ onDone, onClose }) {
                   <Sparkles size={23} aria-hidden="true" />
                 </span>
                 <span className="onboarding-option__body">
-                  <span className="onboarding-option__badge">Opción destacada</span>
+                  <RecommendedBadge />
                   <strong>Importar con IA</strong>
                   <small>Desde foto, PDF o WhatsApp</small>
                 </span>

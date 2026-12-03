@@ -1400,6 +1400,13 @@
   border-left: 3px solid var(--yellow);
 }
 
+.plan__action-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
 .plan__action h2 {
   font-family: var(--font-display);
   font-size: 24px;
@@ -2930,18 +2937,8 @@
   line-height: 1.35;
 }
 
-.onboarding-option__badge {
-  width: fit-content;
-  margin-bottom: 3px;
-  padding: 2px 5px;
-  background: var(--yellow);
-  color: var(--ink);
-  font-family: var(--font-display);
-  font-size: 9px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  line-height: 1.1;
-  text-transform: uppercase;
+.onboarding-option__body .recommended-badge {
+  margin-bottom: 2px;
 }
 
 .onboarding-option > svg {
@@ -3725,6 +3722,13 @@
   padding: 18px 20px;
   background: #18221d;
   color: #f5f2eb;
+}
+
+.import-modal__eyebrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 9px;
 }
 
 .import-modal__kicker {

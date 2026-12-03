@@ -3,6 +3,7 @@ import { ArchiveRestore, PenLine, Sparkles, Upload } from 'lucide-react'
 import { readFileAsText } from '../lib/backup.js'
 import { parseBackupText } from '../lib/schema.js'
 import { useStore } from '../state/store.jsx'
+import RecommendedBadge from './RecommendedBadge.jsx'
 import { useToast } from './Toast.jsx'
 
 export default function EmptyRoutineState({ onOpenImport, onCreateManual }) {
@@ -59,7 +60,10 @@ export default function EmptyRoutineState({ onOpenImport, onCreateManual }) {
           onClick={() => onOpenImport?.()}
         >
           <Sparkles size={20} aria-hidden="true" />
-          Armar o pegar rutina con IA
+          <span className="recommended-label">
+            Armar o pegar rutina con IA
+            <RecommendedBadge tone="on-yellow" />
+          </span>
         </button>
         <button
           type="button"

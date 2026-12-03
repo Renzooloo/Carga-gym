@@ -63,6 +63,42 @@
   box-shadow: 0 1px 0 var(--pine-2);
 }
 
+.recommended-badge {
+  display: inline-flex;
+  width: fit-content;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 6px;
+  border: 1px solid #18221d;
+  background: var(--yellow);
+  color: #18221d;
+  font-family:
+    ui-monospace, 'SFMono-Regular', 'Cascadia Mono', Consolas, 'Liberation Mono',
+    monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.recommended-badge--on-yellow {
+  border-color: rgba(242, 201, 76, 0.55);
+  background: #18221d;
+  color: var(--yellow);
+}
+
+.recommended-label {
+  display: inline-flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 8px;
+}
+
 .is-spinning {
   animation: spin 900ms linear infinite;
 }

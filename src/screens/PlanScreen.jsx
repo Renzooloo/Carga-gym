@@ -13,6 +13,7 @@ import {
 import EmptyRoutineState from '../components/EmptyRoutineState.jsx'
 import ExerciseEditor from '../components/ExerciseEditor.jsx'
 import ExerciseNoteSheet from '../components/ExerciseNoteSheet.jsx'
+import RecommendedBadge from '../components/RecommendedBadge.jsx'
 import RoutineRenewalCard from '../components/RoutineRenewalCard.jsx'
 import Sheet from '../components/Sheet.jsx'
 import { useToast } from '../components/Toast.jsx'
@@ -299,7 +300,10 @@ export default function PlanScreen({
         </div>
 
         <div className="plan__action plan__action--accent">
-          <h2>Nueva rutina / Importar</h2>
+          <div className="plan__action-head">
+            <h2>Nueva rutina / Importar</h2>
+            <RecommendedBadge />
+          </div>
           <p>
             Cargá una rutina nueva con IA, Excel/CSV o creala desde cero.
           </p>
