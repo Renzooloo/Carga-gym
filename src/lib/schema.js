@@ -37,7 +37,7 @@ function normalizeExercise(raw, seenIds) {
   const sets = Math.round(number(raw.sets, 3, 1, 20))
   const reps = text(raw.reps, 24, '10')
   const baseWeight = roundTo(number(raw.baseWeight ?? raw.weight, 0, 0, 500), 2)
-  const note = text(raw.note, 160)
+  const note = text(raw.note, 500)
   const bloque = text(raw.bloque, 40)
 
   return { id, key, name, sets, reps, baseWeight, note, bloque }
@@ -122,6 +122,27 @@ function normalizeWeights(raw) {
   return weights
 }
 
+function normalizeCardio(raw) {
+  const source = raw && typeof raw === 'object' ? raw : {}
+  const minutes = Math.max(0, Math.round(number(source.minutes, 0, 0, 1440)))
+  const seconds = Math.max(
+    0,
+    Math.round(number(source.seconds, minutes * 60, 0, 86400)),
+  )
+  return {
+    enabled: Boolean(source.enabled),
+    done: Boolean(source.done),
+    type: text(source.type, 40),
+    minutes,
+    seconds,
+  }
+}
+
+function optionalTimestamp(value) {
+  const timestamp = Number(value)
+  return Number.isFinite(timestamp) && timestamp > 0 ? timestamp : null
+}
+
 function normalizeHistoryEntry(raw) {
   if (!raw || typeof raw !== 'object') return null
   const startedAt = Number(raw.startedAt)
@@ -145,6 +166,7 @@ function normalizeHistoryEntry(raw) {
     done,
     skipped,
     note: text(raw.note, 240),
+    cardio: normalizeCardio(raw.cardio),
     exercises: Array.isArray(raw.exercises)
       ? raw.exercises.slice(0, 50).map((exercise) => ({
           key: text(exercise?.key, 80) || slugify(text(exercise?.name, 80)),
@@ -158,7 +180,7 @@ function normalizeHistoryEntry(raw) {
   }
 }
 
-function normalizeSession(raw, plan) {
+function normalizeSession(raw, plan, { cardioEnabled = false } = {}) {
   if (!raw || typeof raw !== 'object') return null
 
   const seenIds = new Set()
@@ -191,9 +213,28 @@ function normalizeSession(raw, plan) {
     validIds.has(raw.returnId) && raw.returnId !== activeId && status[raw.returnId] !== 'done'
       ? raw.returnId
       : null
+  const cardioMinutes = Math.max(
+    0,
+    Math.round(number(raw.cardioMinutes, 0, 0, 1440)),
+  )
+  const cardioSeconds = Math.max(
+    0,
+    Math.round(number(raw.cardioSeconds, cardioMinutes * 60, 0, 86400)),
+  )
+  const cardioAccumulatedMs = Math.max(
+    0,
+    number(
+      raw.cardioAccumulatedMs,
+      Math.max(cardioSeconds, cardioMinutes * 60) * 1000,
+      0,
+      86400000,
+    ),
+  )
 
   return {
     startedAt,
+    workoutStartedAt:
+      optionalTimestamp(raw.workoutStartedAt) ?? startedAt,
     month: Math.max(1, Math.round(number(raw.month, 1, 1, 999))),
     week,
     day,
@@ -201,6 +242,18 @@ function normalizeSession(raw, plan) {
     returnId,
     status,
     note: text(raw.note, 240),
+    cardioEnabled:
+      raw.cardioEnabled === undefined
+        ? Boolean(cardioEnabled)
+        : Boolean(raw.cardioEnabled),
+    cardioDone: Boolean(raw.cardioDone),
+    cardioType: text(raw.cardioType, 40),
+    cardioMinutes,
+    cardioSeconds,
+    cardioStartedAt: optionalTimestamp(raw.cardioStartedAt),
+    cardioAccumulatedMs,
+    restStartedAt: optionalTimestamp(raw.restStartedAt),
+    restEndsAt: optionalTimestamp(raw.restEndsAt),
     snapshot,
   }
 }
@@ -275,7 +328,7 @@ function normalizeRoutineHistoryEntry(raw) {
             )
             const notes = text(
               rawExercise.notes ?? rawExercise.note ?? exercise.note,
-              160,
+              500,
             )
             return {
               ...exercise,
@@ -362,14 +415,18 @@ export function normalizeState(input, { allowSession = true } = {}) {
   const createdAt = Number.isFinite(Number(metaRaw.createdAt))
     ? Number(metaRaw.createdAt)
     : now
+  const cardioEnabled = Boolean(source.cardioEnabled)
 
   return {
     version: 1,
     plan,
     weights: normalizeWeights(source.weights),
     cursor,
-    session: allowSession ? normalizeSession(source.session, plan) : null,
+    session: allowSession
+      ? normalizeSession(source.session, plan, { cardioEnabled })
+      : null,
     history,
+    cardioEnabled,
     routineStartedAt: normalizeStartedAt(source.routineStartedAt, createdAt),
     weekClears: normalizeWeekClears(source.weekClears),
     cycleSessions: Math.max(

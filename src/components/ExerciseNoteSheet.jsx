@@ -35,7 +35,7 @@ export default function ExerciseNoteSheet({
           <textarea
             value={value}
             onChange={(event) => setValue(event.target.value)}
-            maxLength={160}
+            maxLength={500}
             rows={3}
             placeholder="Ej. Asiento en nivel 3, agarre cerrado, subir 2,5 kg."
           />

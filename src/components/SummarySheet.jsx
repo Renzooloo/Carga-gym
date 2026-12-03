@@ -5,6 +5,10 @@ import { formatClock } from '../lib/format.js'
 export default function SummarySheet({ summary, onClose }) {
   if (!summary) return null
 
+  const cardioSeconds =
+    Number(summary.cardio?.seconds) ||
+    (Number(summary.cardio?.minutes) || 0) * 60
+
   return (
     <Sheet
       open
@@ -39,6 +43,23 @@ export default function SummarySheet({ summary, onClose }) {
             <dd>{summary.skipped}</dd>
           </div>
         </dl>
+
+        {summary.cardio?.enabled && (
+          <div
+            className={`summary__cardio${
+              summary.cardio.done ? ' is-done' : ''
+            }`}
+          >
+            <span>Cardio</span>
+            <strong>
+              {summary.cardio.done ? 'Completado' : 'Pendiente'}
+              {cardioSeconds > 0
+                ? ` · ${formatClock(cardioSeconds * 1000)}`
+                : ''}
+              {summary.cardio.type ? ` · ${summary.cardio.type}` : ''}
+            </strong>
+          </div>
+        )}
 
         <p className="summary__note">
           El cronómetro se detuvo y los pesos quedaron guardados para la próxima

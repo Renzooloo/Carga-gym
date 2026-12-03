@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import {
+  ArrowLeft,
   Check,
   Copy,
-  ExternalLink,
   PenLine,
   Sparkles,
   Upload,
@@ -11,65 +11,17 @@ import {
 import ProgressPicker from './ProgressPicker.jsx'
 import RecommendedBadge from './RecommendedBadge.jsx'
 import { normalizeImportedRoutine } from './RoutineImporter.jsx'
+import { buildAiPrompt } from '../lib/aiPrompt.js'
 import { readFileAsText } from '../lib/backup.js'
 import { autofillRoutineWeights } from '../lib/exerciseWeights.js'
+import { extractJsonPayload } from '../lib/routineJson.js'
 import { parseBackupText } from '../lib/schema.js'
 import { useStore } from '../state/store.jsx'
 
-export function buildImportInstructions() {
-  return `Actuá como entrenador y asistente de CARGA. Devolveme ÚNICAMENTE un bloque de datos limpio, sin explicaciones antes ni después.
+const COPY_COUNTDOWN_MS = 5000
 
-El bloque debe tener esta forma exacta:
-{
-  "days": [
-    {
-      "name": "Nombre del día",
-      "exercises": [
-        {
-          "bloque": "Grupo muscular o momento (ej. Calentamiento, Pecho)",
-          "name": "Nombre del ejercicio",
-          "series": 3,
-          "reps": "10",
-          "peso": 0,
-          "nota": ""
-        }
-      ]
-    }
-  ]
-}
-
-Reglas:
-- "series" es un número entero.
-- "reps" es texto entre comillas, por ejemplo "10", "8/8" o "30s".
-- "peso" es un número en kg; usá 0 si no hay peso o es peso corporal.
-- "nota" es opcional y corta.
-- Mantené todos los ejercicios y el orden original, incluidos los de cardio si aparecen.
-- No agregues números ni texto fuera del bloque.
-
-Si el usuario adjuntó una imagen, foto de una rutina en papel, PDF o pegó texto con ejercicios, leelos y convertilos exactamente al formato de CARGA respetando todos los días, ejercicios, series y repeticiones.
-Si no adjuntó ni pegó nada, hacele primero 3 preguntas cortas (días por semana, objetivo y lugar de entrenamiento) y luego generá la rutina completa en el bloque de datos limpio.`
-}
-
-function extractRoutineData(rawText) {
-  const text = String(rawText ?? '').trim()
-  if (!text) throw new Error('empty')
-
-  const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i)
-  const candidate = fenced ? fenced[1].trim() : text
-  const start = candidate.indexOf('{')
-  const end = candidate.lastIndexOf('}')
-
-  if (start >= 0 && end > start) {
-    return JSON.parse(candidate.slice(start, end + 1))
-  }
-
-  const arrayStart = candidate.indexOf('[')
-  const arrayEnd = candidate.lastIndexOf(']')
-  if (arrayStart >= 0 && arrayEnd > arrayStart) {
-    return JSON.parse(candidate.slice(arrayStart, arrayEnd + 1))
-  }
-
-  throw new Error('unreadable')
+export function buildImportInstructions(cardioMode = 'include') {
+  return buildAiPrompt(cardioMode)
 }
 
 function routineFromBackup(backupState) {
@@ -92,6 +44,24 @@ function routineFromBackup(backupState) {
   return days
 }
 
+function copyTextFallback(value) {
+  try {
+    const field = document.createElement('textarea')
+    field.value = value
+    field.setAttribute('readonly', '')
+    field.style.position = 'fixed'
+    field.style.top = '-9999px'
+    field.style.opacity = '0'
+    document.body.appendChild(field)
+    field.select()
+    const copied = document.execCommand('copy')
+    document.body.removeChild(field)
+    return copied
+  } catch {
+    return false
+  }
+}
+
 export default function ImportRoutineModal({
   open = true,
   onClose,
@@ -99,17 +69,20 @@ export default function ImportRoutineModal({
   onCreateManual,
 }) {
   const { state } = useStore()
+  const [screen, setScreen] = useState('copy')
+  const [copyElapsed, setCopyElapsed] = useState(0)
+  const [copyReady, setCopyReady] = useState(false)
   const [rawText, setRawText] = useState('')
-  const [copied, setCopied] = useState(false)
   const [error, setError] = useState('')
   const [parsedDays, setParsedDays] = useState(null)
+  const [cardioMode, setCardioMode] = useState('include')
   const [startWeek, setStartWeek] = useState(0)
   const [startDay, setStartDay] = useState(0)
   const fileRef = useRef(null)
-  const copiedTimer = useRef(null)
+  const textareaRef = useRef(null)
   const resultRef = useRef(null)
   const errorRef = useRef(null)
-  const instructions = buildImportInstructions()
+  const instructions = buildImportInstructions(cardioMode)
 
   useEffect(() => {
     if (!open) return undefined
@@ -122,20 +95,46 @@ export default function ImportRoutineModal({
 
   useEffect(() => {
     if (!open) return
+    setScreen('copy')
+    setCopyElapsed(0)
+    setCopyReady(false)
     setRawText('')
-    setCopied(false)
     setError('')
     setParsedDays(null)
+    setCardioMode('include')
     setStartWeek(0)
     setStartDay(0)
   }, [open])
 
-  useEffect(
-    () => () => {
-      window.clearTimeout(copiedTimer.current)
-    },
-    [],
-  )
+  useEffect(() => {
+    if (!open || screen !== 'copy') return undefined
+
+    setCopyElapsed(0)
+    setCopyReady(false)
+    const startedAt = performance.now()
+    let frame = 0
+
+    function tick(now) {
+      const next = Math.min(COPY_COUNTDOWN_MS, now - startedAt)
+      setCopyElapsed(next)
+      if (next >= COPY_COUNTDOWN_MS) {
+        setCopyReady(true)
+        return
+      }
+      frame = window.requestAnimationFrame(tick)
+    }
+
+    frame = window.requestAnimationFrame(tick)
+    return () => window.cancelAnimationFrame(frame)
+  }, [open, screen])
+
+  useEffect(() => {
+    if (!open || screen !== 'paste') return undefined
+    const timer = window.setTimeout(() => {
+      textareaRef.current?.focus()
+    }, 120)
+    return () => window.clearTimeout(timer)
+  }, [open, screen])
 
   useEffect(() => {
     if (!parsedDays) return undefined
@@ -162,30 +161,44 @@ export default function ImportRoutineModal({
   if (!open) return null
 
   async function copyInstructions() {
+    if (!copyReady) return
+    setError('')
+    let copiedOk = false
+
     try {
       await navigator.clipboard.writeText(instructions)
-      setCopied(true)
-      window.clearTimeout(copiedTimer.current)
-      copiedTimer.current = window.setTimeout(() => setCopied(false), 3500)
-      setError('')
+      copiedOk = true
     } catch {
-      setError(
-        'No pudimos copiar automáticamente. Abrí “Ver instrucciones” y copialas a mano.',
-      )
+      copiedOk = copyTextFallback(instructions)
     }
+
+    if (!copiedOk) {
+      setError(
+        'No pudimos copiar automáticamente. Intentá de nuevo o copiá la orden manualmente desde tu navegador.',
+      )
+      return
+    }
+
+    setParsedDays(null)
+    setScreen('paste')
   }
 
-  function reviewRoutine() {
+  function useExistingJson() {
     setError('')
-    try {
-      const days = normalizeImportedRoutine(extractRoutineData(rawText))
-      setParsedDays(days)
-    } catch {
-      setParsedDays(null)
-      setError(
-        'No pudimos leer esa respuesta. Asegurate de copiar el mensaje completo que te dio la IA e intentá de nuevo.',
-      )
-    }
+    setParsedDays(null)
+    setScreen('paste')
+  }
+
+  function goBackToInstructions() {
+    setError('')
+    setParsedDays(null)
+    setScreen('copy')
+  }
+
+  function changeCardioMode(nextMode) {
+    if (nextMode === cardioMode) return
+    setCardioMode(nextMode)
+    setError('')
   }
 
   async function handleBackupFile(event) {
@@ -210,6 +223,20 @@ export default function ImportRoutineModal({
     }
   }
 
+  function reviewRoutine() {
+    setError('')
+
+    try {
+      const days = normalizeImportedRoutine(extractJsonPayload(rawText))
+      setParsedDays(days)
+    } catch {
+      setParsedDays(null)
+      setError(
+        'No pudimos leer esa respuesta. Asegurate de copiar el mensaje completo que te dio la IA e intentá de nuevo.',
+      )
+    }
+  }
+
   function confirmRoutine() {
     if (!parsedDays) return
     const { days, filled } = autofillRoutineWeights(parsedDays, state)
@@ -222,6 +249,11 @@ export default function ImportRoutineModal({
 
   const totalExercises =
     parsedDays?.reduce((sum, day) => sum + day.exercises.length, 0) ?? 0
+  const copyProgress = Math.min(1, copyElapsed / COPY_COUNTDOWN_MS)
+  const secondsLeft = Math.max(
+    1,
+    Math.ceil((COPY_COUNTDOWN_MS - copyElapsed) / 1000),
+  )
 
   return (
     <div className="import-modal-backdrop" role="presentation">
@@ -237,7 +269,7 @@ export default function ImportRoutineModal({
               <span className="import-modal__kicker">Nueva rutina</span>
               <RecommendedBadge />
             </div>
-            <h2 id="import-modal-title">Cargá tu rutina en 3 pasos</h2>
+            <h2 id="import-modal-title">Importá tu rutina con IA</h2>
           </div>
           <button
             type="button"
@@ -250,133 +282,192 @@ export default function ImportRoutineModal({
         </header>
 
         <div className="import-modal__body">
-          <section className="import-step" aria-labelledby="import-step-1">
-            <div className="import-step__head">
-              <span className="import-step__number">01</span>
-              <h3 id="import-step-1">Copiá las instrucciones</h3>
-            </div>
-            <p className="import-step__copy">
-              Tocá el botón para copiar las instrucciones que entiende CARGA.
-            </p>
-            <button
-              type="button"
-              className={`btn btn--block ${
-                copied ? 'btn--import-copied' : 'btn--import-dark'
-              }`}
-              onClick={copyInstructions}
+          {screen === 'copy' ? (
+            <section
+              className="import-screen import-screen--copy"
+              aria-labelledby="import-copy-title"
             >
-              {copied ? (
-                <Check size={18} aria-hidden="true" />
-              ) : (
+              <div className="import-screen__head">
+                <span className="import-screen__kicker">Pantalla 1 de 2</span>
+                <h3 id="import-copy-title">Prepará la orden para tu IA</h3>
+                <p>
+                  Leé estos 3 pasos antes de copiar. La IA devuelve el código
+                  exacto que entiende CARGA.
+                </p>
+              </div>
+
+              <ol className="import-guide">
+                <li className="import-guide__item">
+                  <span className="import-guide__number">01</span>
+                  <div className="import-guide__text">
+                    <strong>Copiá la orden</strong>
+                    <p>
+                      Tocá el botón de abajo para copiar las instrucciones para
+                      la IA.
+                    </p>
+                  </div>
+                </li>
+                <li className="import-guide__item">
+                  <span className="import-guide__number">02</span>
+                  <div className="import-guide__text">
+                    <strong>Pasásela a tu IA</strong>
+                    <p>
+                      Abrí ChatGPT, Gemini o cualquier IA y pegá esa orden junto
+                      con tu rutina, escrita o en capturas de pantalla.
+                    </p>
+                  </div>
+                </li>
+                <li className="import-guide__item">
+                  <span className="import-guide__number">03</span>
+                  <div className="import-guide__text">
+                    <strong>Volvé con el resultado</strong>
+                    <p>
+                      Copiá el código que te responda la IA y pegalo en el
+                      siguiente paso.
+                    </p>
+                  </div>
+                </li>
+              </ol>
+
+              <div
+                className="importer__cardio"
+                role="group"
+                aria-label="Cardio en la rutina"
+              >
+                <span className="importer__cardio-label">
+                  ¿Incluir cardio en la rutina?
+                </span>
+                <div className="segmented segmented--inline">
+                  {[
+                    { id: 'omit', label: 'No' },
+                    { id: 'include', label: 'Sí' },
+                  ].map((option) => (
+                    <button
+                      key={option.id}
+                      type="button"
+                      className={`segmented__option${
+                        cardioMode === option.id ? ' is-active' : ''
+                      }`}
+                      onClick={() => changeCardioMode(option.id)}
+                      aria-pressed={cardioMode === option.id}
+                    >
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                className={`btn btn--block import-copy-button${
+                  copyReady ? ' btn--yellow' : ' is-counting'
+                }`}
+                onClick={copyInstructions}
+                disabled={!copyReady}
+              >
                 <Copy size={18} aria-hidden="true" />
-              )}
-              {copied ? '¡Instrucciones copiadas!' : 'Copiar instrucciones'}
-            </button>
+                <span
+                  className="import-copy-button__label"
+                  aria-live="polite"
+                >
+                  {copyReady
+                    ? 'Copiar orden para IA'
+                    : `Copiar orden para IA (${secondsLeft}s)`}
+                </span>
+                {!copyReady && (
+                  <span
+                    className="import-copy-button__progress"
+                    aria-hidden="true"
+                  >
+                    <span style={{ transform: `scaleX(${copyProgress})` }} />
+                  </span>
+                )}
+              </button>
 
-            <details className="import-instructions">
-              <summary>Ver instrucciones</summary>
-              <pre>{instructions}</pre>
-            </details>
-          </section>
-
-          <section className="import-step" aria-labelledby="import-step-2">
-            <div className="import-step__head">
-              <span className="import-step__number">02</span>
-              <h3 id="import-step-2">Abrí ChatGPT o Gemini</h3>
-            </div>
-            <p className="import-step__copy">
-              Pegá las instrucciones en ChatGPT o Gemini y elegí cómo seguir:
-            </p>
-            <ul className="import-step__cases">
-              <li>
-                <strong>Si ya tenés rutina:</strong> subí una foto de la hoja del
-                gimnasio, adjuntá el PDF o pegá el texto debajo de las
-                instrucciones.
-              </li>
-              <li>
-                <strong>Si empezás de cero:</strong> mandá solo las instrucciones
-                y la IA te va a hacer 3 preguntas para armártela.
-              </li>
-            </ul>
-            <p className="import-step__copy">
-              Después copiá toda la respuesta que te dé.
-            </p>
-            <div className="import-links">
-              <a
-                className="btn btn--ghost"
-                href="https://chatgpt.com"
-                target="_blank"
-                rel="noreferrer"
+              <button
+                type="button"
+                className="import-unlock-link"
+                onClick={useExistingJson}
               >
-                ChatGPT
-                <ExternalLink size={16} aria-hidden="true" />
-              </a>
-              <a
-                className="btn btn--ghost"
-                href="https://gemini.google.com"
-                target="_blank"
-                rel="noreferrer"
+                Ya tengo el código de la IA →
+              </button>
+
+              <div className="import-alternatives">
+                <button
+                  type="button"
+                  className="import-file-link"
+                  onClick={() => onCreateManual?.()}
+                >
+                  <PenLine size={15} aria-hidden="true" />
+                  Crear rutina manualmente
+                </button>
+                <button
+                  type="button"
+                  className="import-file-link"
+                  onClick={() => fileRef.current?.click()}
+                >
+                  <Upload size={15} aria-hidden="true" />
+                  Subir archivo de respaldo (.json)
+                </button>
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept=".json,application/json"
+                  className="sr-only"
+                  onChange={handleBackupFile}
+                  tabIndex={-1}
+                />
+              </div>
+            </section>
+          ) : (
+            <section
+              className="import-screen import-screen--paste"
+              aria-labelledby="import-paste-title"
+            >
+              <div className="import-status">
+                <span className="import-status__ok">
+                  <Check size={15} aria-hidden="true" />
+                  Orden copiada
+                </span>
+                <button
+                  type="button"
+                  className="import-status__back"
+                  onClick={goBackToInstructions}
+                >
+                  <ArrowLeft size={14} aria-hidden="true" />
+                  Volver / Copiar de nuevo
+                </button>
+              </div>
+
+              <h3 id="import-paste-title" className="sr-only">
+                Pegá el resultado de la IA
+              </h3>
+
+              <textarea
+                ref={textareaRef}
+                className="import-response"
+                value={rawText}
+                onChange={(event) => {
+                  setRawText(event.target.value)
+                  setParsedDays(null)
+                  setError('')
+                }}
+                rows={10}
+                placeholder="Pegá acá todo el código que te respondió la IA..."
+                spellCheck="false"
+              />
+
+              <button
+                type="button"
+                className="btn btn--yellow btn--block import-review-button"
+                onClick={reviewRoutine}
+                disabled={!rawText.trim()}
               >
-                Gemini
-                <ExternalLink size={16} aria-hidden="true" />
-              </a>
-            </div>
-          </section>
-
-          <section className="import-step" aria-labelledby="import-step-3">
-            <div className="import-step__head">
-              <span className="import-step__number">03</span>
-              <h3 id="import-step-3">Pegá acá la respuesta</h3>
-            </div>
-            <textarea
-              className="import-response"
-              value={rawText}
-              onChange={(event) => {
-                setRawText(event.target.value)
-                setParsedDays(null)
-                setError('')
-              }}
-              rows={8}
-              placeholder="Pegá acá todo el mensaje que te respondió la IA..."
-              spellCheck="false"
-            />
-            <button
-              type="button"
-              className="btn btn--yellow btn--block"
-              onClick={reviewRoutine}
-              disabled={!rawText.trim()}
-            >
-              <Sparkles size={18} aria-hidden="true" />
-              Revisar rutina
-            </button>
-          </section>
-
-          <section className="import-manual" aria-label="Crear rutina manualmente">
-            <button
-              type="button"
-              className="btn btn--ghost btn--block"
-              onClick={() => onCreateManual?.()}
-            >
-              <PenLine size={18} aria-hidden="true" />
-              Crear tu propia rutina manualmente
-            </button>
-            <button
-              type="button"
-              className="import-file-link"
-              onClick={() => fileRef.current?.click()}
-            >
-              <Upload size={15} aria-hidden="true" />
-              Subir archivo de respaldo (.json)
-            </button>
-            <input
-              ref={fileRef}
-              type="file"
-              accept=".json,application/json"
-              className="sr-only"
-              onChange={handleBackupFile}
-              tabIndex={-1}
-            />
-          </section>
+                <Sparkles size={18} aria-hidden="true" />
+                Revisar rutina
+              </button>
+            </section>
+          )}
 
           {error && (
             <div className="inline-error" role="alert" ref={errorRef}>

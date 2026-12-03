@@ -117,6 +117,18 @@ export const EXERCISES_CATALOG = [
   { name: 'Jumping jacks', group: 'Cardio' },
 ]
 
+export const CARDIO_CATALOG = [
+  { name: 'Bicicleta fija', group: 'Cardio' },
+  { name: 'Bici con oposición', group: 'Cardio' },
+  { name: 'Cinta (caminata inclinada)', group: 'Cardio' },
+  { name: 'Cinta (trote / running)', group: 'Cardio' },
+  { name: 'Elíptico', group: 'Cardio' },
+  { name: 'Remo ergómetro', group: 'Cardio' },
+  { name: 'Escaladora', group: 'Cardio' },
+  { name: 'Saltar la soga', group: 'Cardio' },
+  { name: 'Caminata al aire libre', group: 'Cardio' },
+]
+
 export function normalizeCatalogText(value = '') {
   return String(value)
     .normalize('NFD')
@@ -138,6 +150,49 @@ export function collectUserExercises(state) {
     })
   })
   return [...exercises.values()]
+}
+
+export function collectUserCardio(state) {
+  const cardio = new Map()
+  const history = Array.isArray(state?.history) ? state.history : []
+
+  history.forEach((entry) => {
+    const name = String(entry?.cardio?.type ?? '').trim()
+    if (!name) return
+    const key = normalizeCatalogText(name)
+    if (!key || cardio.has(key)) return
+    cardio.set(key, { name, group: 'Cardio' })
+  })
+
+  return [...cardio.values()]
+}
+
+export function searchCardio(query, userCardio = []) {
+  const needle = normalizeCatalogText(query)
+  if (!needle) return []
+
+  const merged = [...userCardio, ...CARDIO_CATALOG]
+  const byKey = new Map()
+
+  merged.forEach((cardio) => {
+    const key = normalizeCatalogText(cardio.name)
+    if (!key) return
+    const existing = byKey.get(key)
+    if (!existing) {
+      byKey.set(key, { ...cardio })
+    } else if (!existing.group && cardio.group) {
+      existing.group = cardio.group
+    }
+  })
+
+  return [...byKey.values()]
+    .filter((cardio) => normalizeCatalogText(cardio.name).includes(needle))
+    .sort((a, b) => {
+      const aStarts = normalizeCatalogText(a.name).startsWith(needle) ? 0 : 1
+      const bStarts = normalizeCatalogText(b.name).startsWith(needle) ? 0 : 1
+      return aStarts - bStarts || a.name.localeCompare(b.name, 'es')
+    })
+    .slice(0, 9)
 }
 
 export function searchExercises(query, userExercises = []) {

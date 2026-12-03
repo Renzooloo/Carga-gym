@@ -10,56 +10,57 @@ import {
   Sparkles,
 } from 'lucide-react'
 import ProgressPicker from './ProgressPicker.jsx'
+import { CARDIO_RULES, buildAiPrompt } from '../lib/aiPrompt.js'
+import { extractJsonPayload } from '../lib/routineJson.js'
 import { MAX_DAYS } from '../lib/schema.js'
 import { slugify } from '../lib/utils.js'
 
-export const CARDIO_RULES = {
-  omit: 'Omití por completo cualquier ejercicio de cardio o aeróbico (bicicleta, cinta, elíptico, caminata, trote, remo, etc.) y devolvé únicamente los ejercicios de fuerza/pesas.',
-  include:
-    'Incluí los ejercicios de cardio respetando EXACTAMENTE la posición y el orden en que aparecen en la rutina original (por ejemplo, si aparece bicicleta al inicio, en el medio entre ejercicios y al final, mantenelos separados en cada una de esas posiciones sin agruparlos ni juntarlos).',
-}
-
-const PROMPT_BASE = `Convertí la rutina de gimnasio de la imagen o texto que te paso ÚNICAMENTE en un bloque JSON válido con esta estructura exacta, sin agregar texto ni explicaciones fuera del JSON:
-{"days":[{"name":"Nombre del día (ej: Pecho y Tríceps)","exercises":[{"bloque":"Grupo opcional (ej: Calentamiento, Pecho) o vacío","name":"Nombre del ejercicio","series":3,"reps":"10","peso":0,"nota":""}]}]}
-Reglas: "series" debe ser número entero; "reps" debe ser texto entre comillas (ej: "10", "8/8", "30\\""); "peso" debe ser número (0 si es sin peso o peso corporal).`
-
-export function buildAiPrompt(cardioMode = 'include') {
-  const rule = CARDIO_RULES[cardioMode] ?? CARDIO_RULES.include
-  return `${PROMPT_BASE}\nCardio: ${rule}`
-}
-
+export { CARDIO_RULES, buildAiPrompt }
 export const AI_PROMPT = buildAiPrompt('include')
 
 function extractJson(rawText) {
-  const text = String(rawText ?? '').trim()
-  if (!text) throw new Error('Pegá primero la respuesta de la IA.')
-
-  const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i)
-  const candidate = fenced ? fenced[1].trim() : text
-  const start = candidate.indexOf('{')
-  const end = candidate.lastIndexOf('}')
-
-  if (start < 0 || end <= start) {
-    throw new Error(
-      'No encontramos un objeto JSON. La respuesta debe incluir {"days":[...]}.',
-    )
-  }
-
   try {
-    return JSON.parse(candidate.slice(start, end + 1))
-  } catch {
+    return extractJsonPayload(rawText)
+  } catch (error) {
     throw new Error(
-      'El JSON está incompleto o tiene una coma/llave de más. Copiá la respuesta completa de la IA y probá otra vez.',
+      error instanceof Error
+        ? error.message
+        : 'No encontramos un JSON válido. Copiá la respuesta completa de la IA.',
     )
   }
+}
+
+function parseSeries(value) {
+  const direct = Number(value)
+  if (Number.isFinite(direct) && direct >= 1) return Math.round(direct)
+
+  const match = String(value ?? '').match(/\d+/)
+  if (!match) return 0
+  const parsed = Number(match[0])
+  return Number.isFinite(parsed) && parsed >= 1 ? parsed : 0
+}
+
+function parseWeight(value) {
+  const source = String(value ?? '').replace(',', '.')
+  const direct = Number(source)
+  if (Number.isFinite(direct) && direct >= 0) return direct
+
+  const match = source.match(/\d+(?:\.\d+)?/)
+  if (!match) return 0
+  const parsed = Number(match[0])
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0
 }
 
 export function normalizeImportedRoutine(payload) {
   const rawDays = Array.isArray(payload?.days)
     ? payload.days
-    : Array.isArray(payload)
-      ? payload
-      : null
+    : Array.isArray(payload?.routine?.days)
+      ? payload.routine.days
+      : Array.isArray(payload?.rutina?.days)
+        ? payload.rutina.days
+        : Array.isArray(payload)
+          ? payload
+          : null
 
   if (!rawDays || !rawDays.length) {
     throw new Error(
@@ -74,47 +75,80 @@ export function normalizeImportedRoutine(payload) {
   }
 
   return rawDays.map((rawDay, dayIndex) => {
-    const name = String(rawDay?.name ?? rawDay?.title ?? '').trim()
+    const name = String(
+      rawDay?.name ?? rawDay?.title ?? rawDay?.dia ?? '',
+    ).trim()
     if (!name) {
       throw new Error(`El día ${dayIndex + 1} no tiene nombre. Agregá "name".`)
     }
 
-    const rawExercises = rawDay?.exercises
+    const rawExercises =
+      Array.isArray(rawDay?.exercises) && rawDay.exercises.length
+        ? rawDay.exercises
+        : rawDay?.ejercicios
     if (!Array.isArray(rawExercises) || !rawExercises.length) {
       throw new Error(`El día "${name}" no tiene ejercicios cargados.`)
     }
 
     const exercises = rawExercises.map((rawExercise, exerciseIndex) => {
-      const exerciseName = String(rawExercise?.name ?? '').trim()
+      const exerciseName = String(
+        rawExercise?.name ?? rawExercise?.nombre ?? rawExercise?.ejercicio ?? '',
+      ).trim()
       const position = `Día "${name}", ejercicio ${exerciseIndex + 1}`
 
       if (!exerciseName) {
         throw new Error(`${position}: falta el campo "name".`)
       }
 
-      const series = Number(rawExercise?.series)
-      if (!Number.isFinite(series) || series < 1) {
+      let rawSeries =
+        rawExercise?.series ?? rawExercise?.sets ?? rawExercise?.serie
+      let reps = String(
+        rawExercise?.reps ??
+          rawExercise?.repeticiones ??
+          rawExercise?.rep ??
+          '',
+      ).trim()
+
+      // Si la IA juntó todo en "4x10", lo separamos en series y reps.
+      if (!parseSeries(rawSeries) && /^\d+\s*[x×]\s*.+/i.test(reps)) {
+        const combined = reps.match(/^(\d+)\s*[x×]\s*(.+)$/i)
+        rawSeries = combined[1]
+        reps = combined[2].trim()
+      }
+
+      const series = parseSeries(rawSeries)
+      if (!series) {
         throw new Error(
           `${position}: "series" debe ser un número entero mayor a 0.`,
         )
       }
 
-      const reps = String(rawExercise?.reps ?? '').trim()
-      if (!reps) {
-        throw new Error(
-          `${position}: "reps" debe ser texto, por ejemplo "10" o "8/8".`,
-        )
-      }
-
-      const peso = Number(rawExercise?.peso ?? rawExercise?.weight ?? 0)
+      if (!reps) reps = 'máx'
 
       return {
-        bloque: String(rawExercise?.bloque ?? '').trim(),
+        bloque: String(
+          rawExercise?.bloque ??
+            rawExercise?.block ??
+            rawExercise?.grupo ??
+            '',
+        )
+          .trim()
+          .slice(0, 40),
         name: exerciseName,
-        series: Math.round(series),
+        series,
         reps,
-        peso: Number.isFinite(peso) ? peso : 0,
-        nota: String(rawExercise?.nota ?? rawExercise?.note ?? '').trim(),
+        peso: parseWeight(
+          rawExercise?.peso ?? rawExercise?.weight ?? rawExercise?.kg ?? 0,
+        ),
+        nota: String(
+          rawExercise?.nota ??
+            rawExercise?.note ??
+            rawExercise?.notes ??
+            rawExercise?.comentario ??
+            '',
+        )
+          .trim()
+          .slice(0, 500),
         key: slugify(exerciseName),
       }
     })

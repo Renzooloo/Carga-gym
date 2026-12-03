@@ -3,6 +3,8 @@ import { ArrowRight } from 'lucide-react'
 
 export const TOUR_STORAGE_KEY = 'carga_tour_completed'
 
+const COUNTDOWN_MS = 2000
+
 const STEPS = [
   {
     title: 'Hoy',
@@ -44,6 +46,8 @@ export function markTourCompleted() {
 
 export default function OnboardingTourModal({ open = true, onClose }) {
   const [step, setStep] = useState(0)
+  const [elapsed, setElapsed] = useState(0)
+  const [ready, setReady] = useState(false)
   const titleId = useId()
   const lastStep = step === STEPS.length - 1
   const current = STEPS[step]
@@ -64,16 +68,24 @@ export default function OnboardingTourModal({ open = true, onClose }) {
   useEffect(() => {
     if (!open) return undefined
 
-    function handleKeyDown(event) {
-      if (event.key === 'Escape') {
-        markTourCompleted()
-        onClose?.()
+    setElapsed(0)
+    setReady(false)
+    const startedAt = performance.now()
+    let frame = 0
+
+    function tick(now) {
+      const next = Math.min(COUNTDOWN_MS, now - startedAt)
+      setElapsed(next)
+      if (next >= COUNTDOWN_MS) {
+        setReady(true)
+        return
       }
+      frame = window.requestAnimationFrame(tick)
     }
 
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [open, onClose])
+    frame = window.requestAnimationFrame(tick)
+    return () => window.cancelAnimationFrame(frame)
+  }, [open, step])
 
   if (!open) return null
 
@@ -83,12 +95,16 @@ export default function OnboardingTourModal({ open = true, onClose }) {
   }
 
   function next() {
+    if (!ready) return
     if (lastStep) {
       finish()
       return
     }
     setStep((value) => value + 1)
   }
+
+  const progress = Math.min(1, elapsed / COUNTDOWN_MS)
+  const secondsLeft = Math.max(1, Math.ceil((COUNTDOWN_MS - elapsed) / 1000))
 
   return (
     <div className="tour-backdrop" role="presentation">
@@ -119,14 +135,27 @@ export default function OnboardingTourModal({ open = true, onClose }) {
         <div className="tour-modal__actions">
           <button
             type="button"
-            className="btn btn--yellow btn--block"
+            className={`btn btn--block tour-modal__cta${
+              ready ? ' btn--yellow' : ' is-counting'
+            }`}
             onClick={next}
+            disabled={!ready}
           >
-            {lastStep ? '¡Listo, a entrenar!' : 'Siguiente'}
-            {!lastStep && <ArrowRight size={17} aria-hidden="true" />}
-          </button>
-          <button type="button" className="tour-modal__skip" onClick={finish}>
-            Saltar guía
+            <span className="tour-modal__cta-text" aria-live="polite">
+              {ready
+                ? lastStep
+                  ? 'Empezar'
+                  : 'Siguiente'
+                : `Siguiente (${secondsLeft}s)`}
+            </span>
+            {ready && !lastStep && (
+              <ArrowRight size={17} aria-hidden="true" />
+            )}
+            {!ready && (
+              <span className="tour-modal__progress" aria-hidden="true">
+                <span style={{ transform: `scaleX(${progress})` }} />
+              </span>
+            )}
           </button>
         </div>
       </section>

@@ -478,7 +478,7 @@ export default function ExerciseEditor({ open, weekId, dayId, onClose }) {
             <textarea
               value={form.note}
               onChange={(event) => setForm({ ...form, note: event.target.value })}
-              maxLength={160}
+              maxLength={500}
               rows={3}
               placeholder="Ej. Asiento en nivel 3, pausa de 1 s abajo."
             />

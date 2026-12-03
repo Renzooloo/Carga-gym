@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import RoutineHistoryModal from '../components/RoutineHistoryModal.jsx'
 import {
+  formatClock,
   formatNumber,
   formatShortDate,
   formatWeight,
@@ -551,6 +552,9 @@ export default function ResumenScreen() {
                 const entryExercises = Array.isArray(entry?.exercises)
                   ? entry.exercises
                   : []
+                const cardioSeconds =
+                  Number(entry?.cardio?.seconds) ||
+                  (Number(entry?.cardio?.minutes) || 0) * 60
                 return (
                   <li key={entryId} className="recent-item">
                     <button
@@ -588,6 +592,19 @@ export default function ResumenScreen() {
                           <p className="recent-note">
                             <strong>Nota del día</strong>
                             {entry.note}
+                          </p>
+                        )}
+                        {entry?.cardio?.enabled && entry?.cardio?.done && (
+                          <p className="recent-note recent-note--cardio">
+                            <strong>Cardio</strong>
+                            {[
+                              entry.cardio.type,
+                              cardioSeconds > 0
+                                ? formatClock(cardioSeconds * 1000)
+                                : '',
+                            ]
+                              .filter(Boolean)
+                              .join(' · ') || 'Completado'}
                           </p>
                         )}
                         <ul className="recent-detail">

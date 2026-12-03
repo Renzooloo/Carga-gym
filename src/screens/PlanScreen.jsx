@@ -317,6 +317,46 @@ export default function PlanScreen({
             Nueva rutina / Importar
           </button>
         </div>
+
+        <div className={`plan__action${state.cardioEnabled ? ' plan__action--cardio' : ''}`}>
+          <h2>Cardio</h2>
+          <p>
+            Sumá un bloque al final de cada sesión para anotar tipo, minutos y si
+            lo completaste.
+          </p>
+          <div
+            className="segmented segmented--inline"
+            role="group"
+            aria-label="Incluir cardio"
+          >
+            <button
+              type="button"
+              className={`segmented__option${
+                state.cardioEnabled ? '' : ' is-active'
+              }`}
+              onClick={() =>
+                dispatch({ type: 'SET_CARDIO_ENABLED', enabled: false })
+              }
+              aria-pressed={!state.cardioEnabled}
+              disabled={sessionActive}
+            >
+              No
+            </button>
+            <button
+              type="button"
+              className={`segmented__option${
+                state.cardioEnabled ? ' is-active' : ''
+              }`}
+              onClick={() =>
+                dispatch({ type: 'SET_CARDIO_ENABLED', enabled: true })
+              }
+              aria-pressed={Boolean(state.cardioEnabled)}
+              disabled={sessionActive}
+            >
+              Sí
+            </button>
+          </div>
+        </div>
       </section>
 
       {editorTarget && (

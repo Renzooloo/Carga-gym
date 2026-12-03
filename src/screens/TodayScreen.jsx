@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import {
   CalendarDays,
   Check,
@@ -9,7 +9,9 @@ import {
   Timer,
   X,
 } from 'lucide-react'
+import CardioBar from '../components/CardioBar.jsx'
 import EmptyRoutineState from '../components/EmptyRoutineState.jsx'
+import ExerciseNoteInline from '../components/ExerciseNoteInline.jsx'
 import ExerciseNoteSheet from '../components/ExerciseNoteSheet.jsx'
 import PlateRing from '../components/PlateRing.jsx'
 import ProgressPicker from '../components/ProgressPicker.jsx'
@@ -17,6 +19,7 @@ import RoutineRenewalCard from '../components/RoutineRenewalCard.jsx'
 import SessionTimer from '../components/SessionTimer.jsx'
 import Sheet from '../components/Sheet.jsx'
 import { useToast } from '../components/Toast.jsx'
+import WeightSheet from '../components/WeightSheet.jsx'
 import {
   getCompletedDays,
   getEffectiveWeight,
@@ -48,6 +51,8 @@ export default function TodayScreen({
   const [viewDay, setViewDay] = useState(state.cursor.day)
   const [dayDialog, setDayDialog] = useState(null)
   const [noteTarget, setNoteTarget] = useState(null)
+  const [weightTarget, setWeightTarget] = useState(null)
+  const activeRowRef = useRef(null)
 
   const week = getWeek(state)
   const daysCount = Math.max(1, week?.days.length || 1)
@@ -58,6 +63,7 @@ export default function TodayScreen({
   const lastSession = state.history[0]
   const hasExercises = Boolean(day?.exercises.length)
   const isTraining = Boolean(state.session)
+  const trainingSession = isTraining ? state.session : null
   const viewingOther = safeViewDay !== state.cursor.day
   const renewalPending = shouldRenewRoutine(state)
 
@@ -103,6 +109,17 @@ export default function TodayScreen({
     state.cursor.day,
     state.history.length,
   ])
+
+  useEffect(() => {
+    if (!viewedSession?.activeId) return undefined
+    const timer = window.setTimeout(() => {
+      activeRowRef.current?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start',
+      })
+    }, 140)
+    return () => window.clearTimeout(timer)
+  }, [viewedSession?.activeId, safeViewDay])
 
   if (!week?.days?.length) {
     return (
@@ -416,12 +433,17 @@ export default function TodayScreen({
                     </li>
                   )}
                   <li
+                    ref={isActive ? activeRowRef : null}
                     className={`preview__row${isActive ? ' is-active' : ''}${
                       isDone ? ' is-done' : ''
                     }`}
+                    aria-current={isActive && isTraining ? 'step' : undefined}
                   >
                     <div className="preview__text">
                       <span className="preview__name-line">
+                        {isActive && isTraining && (
+                          <span className="preview__active-tag">Ahora</span>
+                        )}
                         {isDone && (
                           <span className="preview__check" aria-label="Completado">
                             <Check size={13} strokeWidth={3} aria-hidden="true" />
@@ -429,20 +451,42 @@ export default function TodayScreen({
                         )}
                         <span className="preview__name">{exercise.name}</span>
                       </span>
+                      {hasNote && isActive && (
+                        <ExerciseNoteInline
+                          note={exercise.note}
+                          tone="dark"
+                          className="preview__note-inline"
+                        />
+                      )}
                       <span className="preview__meta">
                         <span className="preview__sets">
                           {exercise.sets} × {exercise.reps}
                         </span>
-                        <span
-                          className={`preview__weight${
-                            weight > 0 ? '' : ' is-empty'
-                          }`}
-                        >
-                          {weightValue.number}
-                          {weightValue.unit && <small>{weightValue.unit}</small>}
-                        </span>
+                        {isActive ? (
+                          <button
+                            type="button"
+                            className={`preview__weight preview__weight--button${
+                              weight > 0 ? '' : ' is-empty'
+                            }`}
+                            onClick={() => setWeightTarget(exercise)}
+                            aria-label={`Ajustar peso de ${exercise.name}. Peso actual ${weightValue.number} ${weightValue.unit}`}
+                            title="Tocar para ajustar el peso"
+                          >
+                            {weightValue.number}
+                            {weightValue.unit && <small>{weightValue.unit}</small>}
+                          </button>
+                        ) : (
+                          <span
+                            className={`preview__weight${
+                              weight > 0 ? '' : ' is-empty'
+                            }`}
+                          >
+                            {weightValue.number}
+                            {weightValue.unit && <small>{weightValue.unit}</small>}
+                          </span>
+                        )}
                       </span>
-                      {hasNote && (
+                      {hasNote && !isActive && (
                         <span className="preview__note-preview">
                           {exercise.note}
                         </span>
@@ -477,6 +521,15 @@ export default function TodayScreen({
             Este día no tiene ejercicios. Agregalos desde Plan para poder empezar.
           </p>
         )}
+
+        {isTraining && trainingSession && (
+          <CardioBar
+            session={trainingSession}
+            dispatch={dispatch}
+            history={state.history}
+            tone="light"
+          />
+        )}
       </section>
 
       {isTraining && (
@@ -503,7 +556,11 @@ export default function TodayScreen({
           <p className="cta-dock__session">
             <Timer size={15} aria-hidden="true" />
             Sesión en curso
-            <SessionTimer startedAt={state.session.startedAt} />
+            <SessionTimer
+              startedAt={
+                state.session.workoutStartedAt ?? state.session.startedAt
+              }
+            />
           </p>
         )}
         <button
@@ -606,6 +663,17 @@ export default function TodayScreen({
         onSave={saveExerciseNote}
         onClose={() => setNoteTarget(null)}
       />
+
+      {weightTarget && (
+        <WeightSheet
+          exercise={weightTarget}
+          value={getEffectiveWeight(state, weightTarget)}
+          onSave={(value) =>
+            dispatch({ type: 'SET_WEIGHT', key: weightTarget.key, value })
+          }
+          onClose={() => setWeightTarget(null)}
+        />
+      )}
     </div>
   )
 }

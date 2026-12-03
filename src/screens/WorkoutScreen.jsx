@@ -10,6 +10,9 @@ import {
   Timer,
   X,
 } from 'lucide-react'
+import CardioBar, { CardioClock } from '../components/CardioBar.jsx'
+import ExerciseNoteInline from '../components/ExerciseNoteInline.jsx'
+import RestTimer from '../components/RestTimer.jsx'
 import SessionTimer from '../components/SessionTimer.jsx'
 import Sheet from '../components/Sheet.jsx'
 import WeightSheet from '../components/WeightSheet.jsx'
@@ -44,6 +47,7 @@ export default function WorkoutScreen({ onClose, onFinish, onDiscard }) {
   const [announcement, setAnnouncement] = useState('')
   const [savedFlash, setSavedFlash] = useState(false)
   const savedTimer = useRef(null)
+  const activeRowRef = useRef(null)
 
   const exercises = session?.snapshot?.exercises ?? []
   const active =
@@ -59,6 +63,16 @@ export default function WorkoutScreen({ onClose, onFinish, onDiscard }) {
 
   useEffect(() => {
     setWeightOpen(false)
+  }, [active?.id])
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      activeRowRef.current?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start',
+      })
+    }, 90)
+    return () => window.clearTimeout(timer)
   }, [active?.id])
 
   useEffect(() => {
@@ -123,8 +137,16 @@ export default function WorkoutScreen({ onClose, onFinish, onDiscard }) {
 
   const completeExercise = () => {
     dispatch({ type: 'COMPLETE_EXERCISE', id: active.id })
+    const hasMore = stats.pending > 1
+    if (hasMore) {
+      dispatch({ type: 'START_REST', seconds: 90 })
+    }
     haptic(12)
-    setAnnouncement(`${active.name} completado.`)
+    setAnnouncement(
+      hasMore
+        ? `${active.name} completado. Descanso de 90 segundos.`
+        : `${active.name} completado.`,
+    )
   }
 
   const skipExercise = () => {
@@ -176,7 +198,10 @@ export default function WorkoutScreen({ onClose, onFinish, onDiscard }) {
 
         <div className="workout__clock">
           <Timer size={17} aria-hidden="true" />
-          <SessionTimer startedAt={session.startedAt} />
+          <SessionTimer
+            startedAt={session.workoutStartedAt ?? session.startedAt}
+          />
+          <CardioClock session={session} />
         </div>
 
         <div className="workout__top-right">
@@ -188,6 +213,12 @@ export default function WorkoutScreen({ onClose, onFinish, onDiscard }) {
           </button>
         </div>
       </header>
+
+      <RestTimer
+        restEndsAt={session.restEndsAt}
+        onExtend={() => dispatch({ type: 'EXTEND_REST', seconds: 30 })}
+        onSkip={() => dispatch({ type: 'CLEAR_REST' })}
+      />
 
       <div className="workout__body">
         <section className="workout__list" aria-labelledby="workout-list-title">
@@ -220,6 +251,7 @@ export default function WorkoutScreen({ onClose, onFinish, onDiscard }) {
                   <li>
                   <button
                     type="button"
+                    ref={isActive ? activeRowRef : null}
                     className={`ex-row ex-row--${status}${isActive ? ' is-active' : ''}`}
                     onClick={() => selectExercise(exercise)}
                     aria-pressed={isActive}
@@ -248,6 +280,13 @@ export default function WorkoutScreen({ onClose, onFinish, onDiscard }) {
           <p className="workout__hint">
             Tocá cualquier ejercicio para ponerlo en el panel. No importa el orden.
           </p>
+
+          <CardioBar
+            session={session}
+            dispatch={dispatch}
+            history={state.history}
+            tone="dark"
+          />
         </section>
 
         <section
@@ -267,10 +306,24 @@ export default function WorkoutScreen({ onClose, onFinish, onDiscard }) {
           </div>
 
           <h2 className="work-panel__title">{active.name}</h2>
-          <p className="work-panel__meta">
-            {active.sets} series × {active.reps} reps
-          </p>
-          {active.note && <p className="work-panel__note">{active.note}</p>}
+          {active.note && (
+            <ExerciseNoteInline
+              note={active.note}
+              tone="light"
+              className="work-panel__note-inline"
+            />
+          )}
+
+          <div className="work-panel__stats" aria-label="Series y repeticiones">
+            <div>
+              <strong>{active.sets}</strong>
+              <span>series</span>
+            </div>
+            <div>
+              <strong>{active.reps}</strong>
+              <span>reps</span>
+            </div>
+          </div>
 
           <button
             type="button"
@@ -298,17 +351,29 @@ export default function WorkoutScreen({ onClose, onFinish, onDiscard }) {
           <div className="work-panel__actions">
             {activeStatus === 'done' ? (
               <>
-                <button type="button" className="btn btn--outline-dark" onClick={unmarkExercise}>
+                <button
+                  type="button"
+                  className="btn work-panel__secondary"
+                  onClick={unmarkExercise}
+                >
                   <RotateCcw size={19} aria-hidden="true" />
                   Desmarcar
                 </button>
                 {stats.pending > 0 ? (
-                  <button type="button" className="btn btn--chalk" onClick={returnToActive}>
+                  <button
+                    type="button"
+                    className="btn btn--yellow work-panel__primary"
+                    onClick={returnToActive}
+                  >
                     <CornerUpLeft size={19} aria-hidden="true" />
                     Volver al actual
                   </button>
                 ) : (
-                  <button type="button" className="btn btn--chalk" onClick={requestFinish}>
+                  <button
+                    type="button"
+                    className="btn btn--yellow work-panel__primary"
+                    onClick={requestFinish}
+                  >
                     <Flag size={19} aria-hidden="true" />
                     Finalizar rutina
                   </button>
@@ -318,13 +383,17 @@ export default function WorkoutScreen({ onClose, onFinish, onDiscard }) {
               <>
                 <button
                   type="button"
-                  className="btn btn--outline-dark"
+                  className="btn work-panel__secondary"
                   onClick={skipExercise}
                 >
                   <SkipForward size={19} aria-hidden="true" />
                   Saltar
                 </button>
-                <button type="button" className="btn btn--chalk" onClick={completeExercise}>
+                <button
+                  type="button"
+                  className="btn btn--yellow work-panel__primary"
+                  onClick={completeExercise}
+                >
                   <Check size={20} aria-hidden="true" />
                   Completar
                 </button>

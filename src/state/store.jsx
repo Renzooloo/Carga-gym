@@ -60,6 +60,7 @@ export function createInitialState() {
     cursor: { month: 1, week: 0, day: 0 },
     session: null,
     history: [],
+    cardioEnabled: false,
     routineStartedAt: new Date().toISOString(),
     weekClears: {},
     cycleSessions: 0,
@@ -144,7 +145,7 @@ function archiveExercise(state, exercise, dayIndex, exerciseIndex) {
     : 0
   const notes = String(exercise?.notes ?? exercise?.note ?? '')
     .trim()
-    .slice(0, 160)
+    .slice(0, 500)
 
   return {
     id:
@@ -336,6 +337,28 @@ export function sessionStats(session) {
   }
 }
 
+export function sessionCardio(session, at = Date.now()) {
+  const accumulated = Math.max(0, Number(session?.cardioAccumulatedMs) || 0)
+  const startedAt = Number(session?.cardioStartedAt)
+  const runningMs =
+    Number.isFinite(startedAt) && startedAt > 0
+      ? Math.max(0, Number(at) - startedAt)
+      : 0
+  const totalMs = accumulated + runningMs
+  const seconds = Math.max(0, Math.round(totalMs / 1000))
+
+  return {
+    enabled: Boolean(session?.cardioEnabled),
+    done:
+      Boolean(session?.cardioDone) ||
+      seconds > 0 ||
+      (Number.isFinite(startedAt) && startedAt > 0),
+    type: String(session?.cardioType ?? '').trim().slice(0, 40),
+    minutes: Math.max(0, Math.round(seconds / 60)),
+    seconds,
+  }
+}
+
 export function advanceCursor(cursor, weeksCount = 4, daysCount = 3) {
   if (cursor.day < Math.max(0, daysCount - 1)) {
     return { ...cursor, day: cursor.day + 1 }
@@ -460,6 +483,7 @@ export function buildSessionSummary(state) {
     nextWeekNumber: nextCursor.week + 1,
     exerciseCount: session.snapshot.exercises.length,
     note: String(session.note ?? '').trim().slice(0, 240),
+    cardio: sessionCardio(session),
     cycleCompleted: Boolean(cycle),
   }
 }
@@ -515,7 +539,7 @@ export function buildPlanFromRoutine(days) {
                 clamp(Number(exercise.baseWeight ?? exercise.weight ?? exercise.peso) || 0, 0, 500),
                 2,
               ),
-              note: String(exercise.note ?? exercise.nota ?? '').trim().slice(0, 160),
+              note: String(exercise.note ?? exercise.nota ?? '').trim().slice(0, 500),
               bloque: String(exercise.bloque ?? '').trim().slice(0, 40),
             }
           }),
@@ -589,16 +613,27 @@ function reducer(state, action) {
       const day = week?.days[dayIndex]
       if (!day || !day.exercises.length) return state
 
+      const startedAt = Date.now()
       return {
         ...state,
         session: {
-          startedAt: Date.now(),
+          startedAt,
+          workoutStartedAt: startedAt,
           month: state.cursor.month,
           week: state.cursor.week,
           day: dayIndex,
           activeId: day.exercises[0].id,
           returnId: null,
           status: {},
+          cardioEnabled: false,
+          cardioStartedAt: null,
+          cardioAccumulatedMs: 0,
+          cardioDone: false,
+          cardioType: '',
+          cardioMinutes: 0,
+          cardioSeconds: 0,
+          restStartedAt: null,
+          restEndsAt: null,
           snapshot: cloneDay(day),
         },
       }
@@ -781,7 +816,7 @@ function reducer(state, action) {
         sets: Math.round(clamp(Number(action.exercise.sets) || 1, 1, 20)),
         reps: String(action.exercise.reps ?? '10').trim().slice(0, 24) || '10',
         baseWeight: roundTo(clamp(Number(action.exercise.weight) || 0, 0, 500), 2),
-        note: String(action.exercise.note ?? '').trim().slice(0, 160),
+        note: String(action.exercise.note ?? '').trim().slice(0, 500),
         bloque: String(action.exercise.bloque ?? '').trim().slice(0, 40),
       }
       if (!exercise.name) return state
@@ -801,7 +836,7 @@ function reducer(state, action) {
     case 'SET_EXERCISE_NOTE': {
       const dayIndex = Math.round(Number(action.dayIndex))
       const exerciseIndex = Math.round(Number(action.exerciseIndex))
-      const note = String(action.note ?? '').trim().slice(0, 160)
+      const note = String(action.note ?? '').trim().slice(0, 500)
       const canonicalDay = state.plan.weeks[0]?.days?.[dayIndex]
       if (!canonicalDay?.exercises?.[exerciseIndex]) return state
 
@@ -861,7 +896,7 @@ function reducer(state, action) {
                 reps:
                   String(action.patch.reps ?? exercise.reps).trim().slice(0, 24) ||
                   exercise.reps,
-                note: String(action.patch.note ?? exercise.note).trim().slice(0, 160),
+                note: String(action.patch.note ?? exercise.note).trim().slice(0, 500),
                 bloque: String(action.patch.bloque ?? exercise.bloque ?? '')
                   .trim()
                   .slice(0, 40),
@@ -933,6 +968,165 @@ function reducer(state, action) {
       }
     }
 
+    case 'SET_CARDIO_ENABLED': {
+      const enabled = Boolean(action.enabled)
+      return {
+        ...state,
+        cardioEnabled: enabled,
+        session: state.session
+          ? { ...state.session, cardioEnabled: enabled }
+          : state.session,
+      }
+    }
+
+    case 'SET_SESSION_CARDIO': {
+      if (!state.session) return state
+      const patch = action.patch ?? {}
+      const session = { ...state.session }
+      if ('done' in patch) session.cardioDone = Boolean(patch.done)
+      if ('type' in patch) {
+        session.cardioType = String(patch.type ?? '').trim().slice(0, 40)
+      }
+      if ('minutes' in patch) {
+        const minutes = Math.max(
+          0,
+          Math.min(600, Math.round(Number(patch.minutes) || 0)),
+        )
+        session.cardioMinutes = minutes
+        session.cardioSeconds = minutes * 60
+      }
+      return { ...state, session }
+    }
+
+    case 'START_CARDIO': {
+      if (!state.session) return state
+      return {
+        ...state,
+        session: {
+          ...state.session,
+          cardioEnabled: true,
+          cardioStartedAt: null,
+          cardioAccumulatedMs: 0,
+          cardioDone: false,
+          cardioType: '',
+          cardioMinutes: 0,
+          cardioSeconds: 0,
+        },
+      }
+    }
+
+    case 'PAUSE_CARDIO': {
+      if (!state.session) return state
+      const { session } = state
+      const startedAt = Number(session.cardioStartedAt)
+      if (!Number.isFinite(startedAt) || startedAt <= 0) return state
+      const elapsed =
+        Math.max(0, Number(session.cardioAccumulatedMs) || 0) +
+        Math.max(0, Date.now() - startedAt)
+      return {
+        ...state,
+        session: {
+          ...session,
+          cardioStartedAt: null,
+          cardioAccumulatedMs: elapsed,
+        },
+      }
+    }
+
+    case 'RESUME_CARDIO': {
+      if (!state.session) return state
+      const startedAt = Number(state.session.cardioStartedAt)
+      if (Number.isFinite(startedAt) && startedAt > 0) return state
+      return {
+        ...state,
+        session: {
+          ...state.session,
+          cardioStartedAt: Date.now(),
+          cardioDone: false,
+        },
+      }
+    }
+
+    case 'FINISH_CARDIO': {
+      if (!state.session) return state
+      const { session } = state
+      const startedAt = Number(session.cardioStartedAt)
+      const runningMs =
+        Number.isFinite(startedAt) && startedAt > 0
+          ? Math.max(0, Date.now() - startedAt)
+          : 0
+      const totalMs =
+        Math.max(0, Number(session.cardioAccumulatedMs) || 0) + runningMs
+      const seconds = Math.max(0, Math.round(totalMs / 1000))
+      return {
+        ...state,
+        session: {
+          ...session,
+          cardioStartedAt: null,
+          cardioAccumulatedMs: totalMs,
+          cardioDone: true,
+          cardioMinutes: Math.max(0, Math.round(seconds / 60)),
+          cardioSeconds: seconds,
+        },
+      }
+    }
+
+    case 'CANCEL_CARDIO': {
+      if (!state.session) return state
+      return {
+        ...state,
+        session: {
+          ...state.session,
+          cardioEnabled: false,
+          cardioStartedAt: null,
+          cardioAccumulatedMs: 0,
+          cardioDone: false,
+          cardioType: '',
+          cardioMinutes: 0,
+          cardioSeconds: 0,
+        },
+      }
+    }
+
+    case 'START_REST': {
+      if (!state.session) return state
+      const seconds = clamp(Number(action.seconds) || 90, 10, 600)
+      const now = Date.now()
+      return {
+        ...state,
+        session: {
+          ...state.session,
+          restStartedAt: now,
+          restEndsAt: now + seconds * 1000,
+        },
+      }
+    }
+
+    case 'EXTEND_REST': {
+      if (!state.session) return state
+      const seconds = clamp(Number(action.seconds) || 30, 5, 600)
+      const base = Math.max(
+        Date.now(),
+        Number(state.session.restEndsAt) || 0,
+      )
+      return {
+        ...state,
+        session: { ...state.session, restEndsAt: base + seconds * 1000 },
+      }
+    }
+
+    case 'CLEAR_REST': {
+      if (!state.session) return state
+      return {
+        ...state,
+        session: {
+          ...state.session,
+          restStartedAt: null,
+          restEndsAt: null,
+        },
+      }
+    }
+
     case 'FINISH_SESSION': {
       if (!state.session) return state
       const { session } = state
@@ -959,6 +1153,7 @@ function reducer(state, action) {
         done: stats.done,
         skipped: stats.skipped,
         note: String(session.note ?? '').trim().slice(0, 240),
+        cardio: sessionCardio(session, endedAt),
         exercises: sessionExercises.map((exercise) => ({
           key: exercise.key || slugify(exercise.name),
           name: exercise.name,
