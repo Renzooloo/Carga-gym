@@ -348,6 +348,7 @@ function reducer(state, action) {
         reps: String(action.exercise.reps ?? '10').trim().slice(0, 24) || '10',
         baseWeight: roundTo(clamp(Number(action.exercise.weight) || 0, 0, 500), 2),
         note: String(action.exercise.note ?? '').trim().slice(0, 160),
+        bloque: String(action.exercise.bloque ?? '').trim().slice(0, 40),
       }
       if (!exercise.name) return state
 
@@ -380,6 +381,9 @@ function reducer(state, action) {
                   String(action.patch.reps ?? exercise.reps).trim().slice(0, 24) ||
                   exercise.reps,
                 note: String(action.patch.note ?? exercise.note).trim().slice(0, 160),
+                bloque: String(action.patch.bloque ?? exercise.bloque ?? '')
+                  .trim()
+                  .slice(0, 40),
               },
         ),
       }))

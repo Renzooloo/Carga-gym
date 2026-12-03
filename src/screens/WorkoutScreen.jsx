@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import {
   Check,
   CheckCircle2,
@@ -205,13 +205,23 @@ export default function WorkoutScreen({ onClose, onFinish, onDiscard }) {
           </div>
 
           <ul className="exercise-list">
-            {exercises.map((exercise) => {
+            {exercises.map((exercise, index) => {
               const status = session.status[exercise.id] ?? 'pending'
               const isActive = exercise.id === active.id
               const weight = getEffectiveWeight(state, exercise)
+              const bloque = exercise.bloque?.trim() ?? ''
+              const previousBloque =
+                exercises[index - 1]?.bloque?.trim() ?? ''
+              const showBlock = Boolean(bloque) && bloque !== previousBloque
 
               return (
-                <li key={exercise.id}>
+                <Fragment key={exercise.id}>
+                  {showBlock && (
+                    <li className="block-divider block-divider--dark">
+                      <span>{bloque}</span>
+                    </li>
+                  )}
+                  <li>
                   <button
                     type="button"
                     className={`ex-row ex-row--${status}${isActive ? ' is-active' : ''}`}
@@ -233,7 +243,8 @@ export default function WorkoutScreen({ onClose, onFinish, onDiscard }) {
                     </span>
                     <span className="ex-row__weight">{formatWeight(weight)}</span>
                   </button>
-                </li>
+                  </li>
+                </Fragment>
               )
             })}
           </ul>

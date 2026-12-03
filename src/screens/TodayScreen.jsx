@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { CalendarDays, CornerUpLeft, Play, Timer } from 'lucide-react'
 import PlateRing from '../components/PlateRing.jsx'
 import SessionTimer from '../components/SessionTimer.jsx'
@@ -96,7 +96,7 @@ export default function TodayScreen({ onStart }) {
         <div className="hero__grain" aria-hidden="true" />
         <div className="hero__top">
           <span className="hero__kicker">
-            {viewingOther ? 'Viendo otro día' : 'Hoy toca'}
+            {viewingOther ? 'VIENDO OTRO DÍA' : 'RUTINA DE HOY'}
           </span>
           <PlateRing
             completedDays={[...completedDays]}
@@ -150,35 +150,29 @@ export default function TodayScreen({ onStart }) {
 
         <div className="day-pips" role="group" aria-label="Días de la semana">
           {week.days.map((weekDay, index) => {
-            const status =
-              index === state.cursor.day
+            const status = completedDays.has(index)
+              ? 'done'
+              : index === state.cursor.day
                 ? 'current'
-                : completedDays.has(index)
-                  ? 'done'
-                  : 'future'
+                : 'pending'
             const label =
               status === 'done'
                 ? '✓ Completado'
                 : status === 'current'
-                  ? 'Hoy toca'
+                  ? 'En curso'
                   : 'Pendiente'
 
             return (
               <button
                 key={weekDay.id}
                 type="button"
-                className={`day-pip day-pip--${status}${
-                  index === viewDay ? ' is-viewing' : ''
-                }`}
+                className={`day-pip day-pip--${status}`}
                 onClick={() => requestDay(index)}
                 aria-current={status === 'current' ? 'true' : undefined}
                 aria-label={`Día ${index + 1}, ${weekDay.title}, ${label}`}
                 disabled={isTraining}
               >
-                <span className="day-pip__num">{index + 1}</span>
-                <span className="day-pip__name">
-                  {weekDay.short || weekDay.title}
-                </span>
+                <span className="day-pip__title">Día {index + 1}</span>
                 <span className="day-pip__status">{label}</span>
               </button>
             )
@@ -216,22 +210,34 @@ export default function TodayScreen({ onStart }) {
 
         {hasExercises ? (
           <ul className="preview__list">
-            {day.exercises.map((exercise) => {
+            {day.exercises.map((exercise, index) => {
               const weight = getEffectiveWeight(state, exercise)
               const weightValue = weightParts(weight)
+              const bloque = exercise.bloque?.trim() ?? ''
+              const previousBloque =
+                day.exercises[index - 1]?.bloque?.trim() ?? ''
+              const showBlock = Boolean(bloque) && bloque !== previousBloque
+
               return (
-                <li className="preview__row" key={exercise.id}>
-                  <div className="preview__text">
-                    <span className="preview__name">{exercise.name}</span>
-                    <span className="preview__meta">
-                      {exercise.sets} × {exercise.reps}
+                <Fragment key={exercise.id}>
+                  {showBlock && (
+                    <li className="block-divider">
+                      <span>{bloque}</span>
+                    </li>
+                  )}
+                  <li className="preview__row">
+                    <div className="preview__text">
+                      <span className="preview__name">{exercise.name}</span>
+                      <span className="preview__meta">
+                        {exercise.sets} × {exercise.reps}
+                      </span>
+                    </div>
+                    <span className="preview__weight">
+                      {weightValue.number}
+                      {weightValue.unit && <small>{weightValue.unit}</small>}
                     </span>
-                  </div>
-                  <span className="preview__weight">
-                    {weightValue.number}
-                    {weightValue.unit && <small>{weightValue.unit}</small>}
-                  </span>
-                </li>
+                  </li>
+                </Fragment>
               )
             })}
           </ul>

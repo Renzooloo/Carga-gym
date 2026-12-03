@@ -40,19 +40,12 @@ export default function PlateRing({
             strokeWidth="10"
             strokeLinecap="butt"
             strokeDasharray={`${dash} ${circumference - dash}`}
-            strokeDashoffset={-(index * circumference * segment)}
+            strokeDashoffset={
+              -(index * circumference * segment + (circumference * gap) / 2)
+            }
             transform="rotate(-90 60 60)"
           />
         ))}
-        <circle
-          cx="60"
-          cy="60"
-          r="5.5"
-          fill="none"
-          stroke="currentColor"
-          strokeOpacity="0.28"
-          strokeWidth="1.5"
-        />
       </svg>
       <div className="plate-ring__label" aria-hidden="true">
         <strong>

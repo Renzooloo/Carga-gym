@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import {
   ChevronDown,
   ChevronUp,
@@ -114,17 +114,32 @@ export default function PlanScreen({ onOpenSession }) {
               <div className="plan-day__list">
                 {day.exercises.length ? (
                   <ul>
-                    {day.exercises.map((exercise) => (
-                      <li key={exercise.id}>
-                        <span className="plan-ex__name">{exercise.name}</span>
-                        <span className="plan-ex__meta">
-                          {exercise.sets} × {exercise.reps}
-                        </span>
-                        <span className="plan-ex__weight">
-                          {formatWeight(getEffectiveWeight(state, exercise))}
-                        </span>
-                      </li>
-                    ))}
+                    {day.exercises.map((exercise, index) => {
+                      const bloque = exercise.bloque?.trim() ?? ''
+                      const previousBloque =
+                        day.exercises[index - 1]?.bloque?.trim() ?? ''
+                      const showBlock =
+                        Boolean(bloque) && bloque !== previousBloque
+
+                      return (
+                        <Fragment key={exercise.id}>
+                          {showBlock && (
+                            <li className="block-divider block-divider--plan">
+                              <span>{bloque}</span>
+                            </li>
+                          )}
+                          <li>
+                            <span className="plan-ex__name">{exercise.name}</span>
+                            <span className="plan-ex__meta">
+                              {exercise.sets} × {exercise.reps}
+                            </span>
+                            <span className="plan-ex__weight">
+                              {formatWeight(getEffectiveWeight(state, exercise))}
+                            </span>
+                          </li>
+                        </Fragment>
+                      )
+                    })}
                   </ul>
                 ) : (
                   <p className="empty-copy">

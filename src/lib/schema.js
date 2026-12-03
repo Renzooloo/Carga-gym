@@ -38,8 +38,9 @@ function normalizeExercise(raw, seenIds) {
   const reps = text(raw.reps, 24, '10')
   const baseWeight = roundTo(number(raw.baseWeight ?? raw.weight, 0, 0, 500), 2)
   const note = text(raw.note, 160)
+  const bloque = text(raw.bloque, 40)
 
-  return { id, key, name, sets, reps, baseWeight, note }
+  return { id, key, name, sets, reps, baseWeight, note, bloque }
 }
 
 function normalizeDay(raw, fallbackId, seenIds) {

@@ -19,7 +19,19 @@ const EMPTY_FORM = {
   reps: '10-12',
   weight: '0',
   note: '',
+  bloque: '',
 }
+
+const BLOQUE_SUGGESTIONS = [
+  'Calentamiento',
+  'Pecho',
+  'Tríceps',
+  'Espalda',
+  'Bíceps',
+  'Hombros',
+  'Piernas',
+  'Core',
+]
 
 export default function ExerciseEditor({ open, weekId, dayId, onClose }) {
   const { state, dispatch } = useStore()
@@ -76,6 +88,7 @@ export default function ExerciseEditor({ open, weekId, dayId, onClose }) {
         reps: exercise.reps,
         weight: String(getEffectiveWeight(state, exercise)).replace('.', ','),
         note: exercise.note,
+        bloque: exercise.bloque ?? '',
       })
     } else {
       setEditingId(null)
@@ -98,6 +111,7 @@ export default function ExerciseEditor({ open, weekId, dayId, onClose }) {
     const reps = form.reps.trim()
     const sets = Number(form.sets)
     const weight = parseWeightInput(form.weight)
+    const bloque = form.bloque.trim()
 
     if (!name) nextErrors.name = 'Poné un nombre.'
     if (!Number.isInteger(sets) || sets < 1 || sets > 20) {
@@ -120,7 +134,7 @@ export default function ExerciseEditor({ open, weekId, dayId, onClose }) {
         weekId,
         dayId,
         exerciseId: editingId,
-        patch: { name, sets, reps, note: form.note },
+        patch: { name, sets, reps, note: form.note, bloque },
       })
       if (exercise) {
         dispatch({ type: 'SET_WEIGHT', key: exercise.key, value: weight })
@@ -137,6 +151,7 @@ export default function ExerciseEditor({ open, weekId, dayId, onClose }) {
           reps,
           weight,
           note: form.note,
+          bloque,
         },
       })
       toast('Ejercicio agregado')
@@ -264,6 +279,7 @@ export default function ExerciseEditor({ open, weekId, dayId, onClose }) {
                         <span className="editor-row__meta">
                           {exercise.sets} × {exercise.reps} ·{' '}
                           {formatWeight(getEffectiveWeight(state, exercise))}
+                          {exercise.bloque ? ` · ${exercise.bloque}` : ''}
                         </span>
                       </button>
 
@@ -383,6 +399,41 @@ export default function ExerciseEditor({ open, weekId, dayId, onClose }) {
               rows={3}
               placeholder="Ej. Asiento en nivel 3, pausa de 1 s abajo."
             />
+          </label>
+
+          <label className="field">
+            <span className="field__label">Bloque o grupo (opcional)</span>
+            <input
+              type="text"
+              value={form.bloque}
+              onChange={(event) => setForm({ ...form, bloque: event.target.value })}
+              maxLength={40}
+              placeholder="Ej. Calentamiento, Pecho, Tríceps"
+            />
+            <span className="field__hint">
+              Los ejercicios seguidos con el mismo bloque se agrupan con un separador.
+            </span>
+            <div className="bloque-picks">
+              {BLOQUE_SUGGESTIONS.map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  className={`bloque-pick${
+                    form.bloque === option ? ' is-selected' : ''
+                  }`}
+                  onClick={() => setForm({ ...form, bloque: option })}
+                >
+                  {option}
+                </button>
+              ))}
+              <button
+                type="button"
+                className={`bloque-pick${form.bloque ? '' : ' is-selected'}`}
+                onClick={() => setForm({ ...form, bloque: '' })}
+              >
+                Sin bloque
+              </button>
+            </div>
           </label>
 
           <div className="dialog-actions">
