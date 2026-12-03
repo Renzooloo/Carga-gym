@@ -62,8 +62,11 @@ export function createInitialState() {
     history: [],
     routineStartedAt: new Date().toISOString(),
     weekClears: {},
+    cycleSessions: 0,
     cycleCompletedPrompt: null,
+    cycleFinishedPending: false,
     archivedRoutine: null,
+    routineHistory: [],
     meta: {
       createdAt: Date.now(),
       lastExportedAt: null,
@@ -74,8 +77,149 @@ export function createInitialState() {
 export function hasRoutine(state) {
   return Boolean(
     state?.plan?.weeks?.some((week) => week.days.length > 0) ||
-      state?.history?.length,
+      state?.history?.length ||
+      state?.routineHistory?.length,
   )
+}
+
+const ROUTINE_MONTHS = [
+  'Enero',
+  'Febrero',
+  'Marzo',
+  'Abril',
+  'Mayo',
+  'Junio',
+  'Julio',
+  'Agosto',
+  'Septiembre',
+  'Octubre',
+  'Noviembre',
+  'Diciembre',
+]
+
+function routineHistoryLabel(at) {
+  const date = new Date(at)
+  if (Number.isNaN(date.getTime())) return 'Rutina archivada'
+  return `Rutina · ${ROUTINE_MONTHS[date.getMonth()]} ${date.getFullYear()}`
+}
+
+function countCompletedWeeks(state) {
+  const weeks = Array.isArray(state?.plan?.weeks) ? state.plan.weeks : []
+  const totalWeeks = weeks.length
+  const daysCount = Array.isArray(weeks[0]?.days) ? weeks[0].days.length : 0
+  if (!totalWeeks || !daysCount) return 0
+
+  const cursorMonth = Number(state?.cursor?.month) || 1
+  const history = Array.isArray(state?.history) ? state.history : []
+  const weekClears =
+    state?.weekClears && typeof state.weekClears === 'object'
+      ? state.weekClears
+      : {}
+
+  let completedWeeks = 0
+  for (let weekIndex = 0; weekIndex < totalWeeks; weekIndex += 1) {
+    const clearedAt = Number(weekClears[`${cursorMonth}-${weekIndex}`]) || 0
+    const completedDays = new Set()
+    history.forEach((entry) => {
+      if (
+        entry?.month === cursorMonth &&
+        entry?.week === weekIndex &&
+        Number(entry?.endedAt) > clearedAt
+      ) {
+        completedDays.add(entry.day)
+      }
+    })
+    if (completedDays.size >= daysCount) completedWeeks += 1
+  }
+  return Math.min(totalWeeks, completedWeeks)
+}
+
+function archiveExercise(state, exercise, dayIndex, exerciseIndex) {
+  const name = String(exercise?.name ?? '').trim().slice(0, 80)
+  if (!name) return null
+
+  const effectiveWeight = Number(getEffectiveWeight(state, exercise))
+  const weight = Number.isFinite(effectiveWeight)
+    ? roundTo(clamp(effectiveWeight, 0, 500), 2)
+    : 0
+  const notes = String(exercise?.notes ?? exercise?.note ?? '')
+    .trim()
+    .slice(0, 160)
+
+  return {
+    id:
+      String(exercise?.id ?? '').trim() ||
+      `archivo-dia-${dayIndex + 1}-ej-${exerciseIndex + 1}`,
+    key: String(exercise?.key ?? '').trim() || slugify(name),
+    name,
+    sets: Math.round(
+      clamp(Number(exercise?.sets ?? exercise?.series) || 1, 1, 20),
+    ),
+    reps:
+      String(exercise?.reps ?? '10').trim().slice(0, 24) || '10',
+    weight,
+    baseWeight: weight,
+    notes,
+    note: notes,
+    bloque: String(exercise?.bloque ?? '').trim().slice(0, 40),
+  }
+}
+
+// Única función que arma el objeto que se guarda en routineHistory. Todas las
+// rutas de archivado pasan por acá y el resultado se clona en profundidad para
+// que nunca comparta referencias con el plan activo.
+export function archiveRoutineSnapshot(state, at = new Date()) {
+  const date = at instanceof Date ? at : new Date(at)
+  const safeDate = Number.isNaN(date.getTime()) ? new Date() : date
+  const archivedAt = safeDate.toISOString()
+  const weeks = Array.isArray(state?.plan?.weeks) ? state.plan.weeks : []
+  const sourceDays = Array.isArray(weeks[0]?.days) ? weeks[0].days : []
+
+  const days = sourceDays.map((day, dayIndex) => {
+    const title =
+      String(day?.title ?? day?.name ?? '').trim().slice(0, 60) ||
+      `Día ${dayIndex + 1}`
+    const exercises = (Array.isArray(day?.exercises) ? day.exercises : [])
+      .map((exercise, exerciseIndex) =>
+        archiveExercise(state, exercise, dayIndex, exerciseIndex),
+      )
+      .filter(Boolean)
+
+    const short =
+      String(day?.short ?? '').trim() || titleParts(title)[0] || title
+
+    return {
+      id: String(day?.id ?? '').trim() || `archivo-dia-${dayIndex + 1}`,
+      name: title,
+      title,
+      short: short.slice(0, 18),
+      exercises,
+    }
+  })
+
+  const entry = {
+    id: uid('rutina'),
+    archivedAt,
+    label: routineHistoryLabel(archivedAt),
+    weeksCompleted: countCompletedWeeks(state),
+    days,
+  }
+
+  return JSON.parse(JSON.stringify(entry))
+}
+
+export function buildRoutineHistoryEntry(state, at = Date.now()) {
+  if (!hasRoutineDays(state)) return null
+  return archiveRoutineSnapshot(state, at)
+}
+
+function archiveCurrentRoutine(state, at = Date.now()) {
+  const existing = Array.isArray(state?.routineHistory)
+    ? state.routineHistory
+    : []
+  const entry = buildRoutineHistoryEntry(state, at)
+  if (!entry) return existing
+  return [entry, ...existing]
 }
 
 export function hasRoutineDays(state) {
@@ -127,14 +271,16 @@ export function getCursorDay(state) {
 // historial para que el estado sobreviva a recargas y a limpiezas de semana.
 export function getCompletedDays(state, weekIndex = state.cursor.week) {
   const completed = new Set()
+  const cursorMonth = Number(state?.cursor?.month) || 1
   const clearedAt =
-    Number(state.weekClears?.[`${state.cursor.month}-${weekIndex}`]) || 0
+    Number(state?.weekClears?.[`${cursorMonth}-${weekIndex}`]) || 0
+  const history = Array.isArray(state?.history) ? state.history : []
 
-  state.history.forEach((entry) => {
+  history.forEach((entry) => {
     if (
-      entry.month === state.cursor.month &&
-      entry.week === weekIndex &&
-      Number(entry.endedAt) > clearedAt
+      entry?.month === cursorMonth &&
+      entry?.week === weekIndex &&
+      Number(entry?.endedAt) > clearedAt
     ) {
       completed.add(entry.day)
     }
@@ -200,19 +346,27 @@ export function advanceCursor(cursor, weeksCount = 4, daysCount = 3) {
   return { month: cursor.month + 1, week: 0, day: 0 }
 }
 
-// El avance se calcula con los días realmente completados de la semana: si
-// todos están hechos, recién ahí cambia la semana; si falta alguno, el cursor
-// vuelve a ese día pendiente. Repetir un día anterior nunca hace retroceder.
+// El avance se calcula con las jornadas registradas de la semana. Cada sesión
+// finalizada cuenta como jornada, aunque no se hayan marcado los ejercicios.
 export function getNextCursor(state) {
-  const { session } = state
-  if (!session) return state.cursor
+  const session = state?.session
+  const cursor = state?.cursor ?? { month: 1, week: 0, day: 0 }
+  if (!session) return cursor
 
   const current = {
-    month: state.cursor.month,
-    week: state.cursor.week,
-    day: state.cursor.day,
+    month: Number(cursor.month) || 1,
+    week: Number(cursor.week) || 0,
+    day: Number(cursor.day) || 0,
   }
-  const trained = { month: session.month, week: session.week, day: session.day }
+  const trained = {
+    month: Number(session.month) || current.month,
+    week: Number(session.week) || 0,
+    day: Number(session.day) || 0,
+  }
+  const weeks = Array.isArray(state?.plan?.weeks) ? state.plan.weeks : []
+  const weekDays = weeks[current.week]?.days
+  const daysCount = Math.max(1, Array.isArray(weekDays) ? weekDays.length : 1)
+  const weeksCount = Math.max(1, weeks.length)
 
   if (trained.month !== current.month || trained.week !== current.week) {
     return current
@@ -220,12 +374,11 @@ export function getNextCursor(state) {
 
   const completed = getCompletedDays(state)
   completed.add(trained.day)
-  const daysCount = Math.max(1, state.plan.weeks[current.week]?.days.length ?? 1)
 
   if (completed.size >= daysCount) {
     return advanceCursor(
       { ...current, day: daysCount - 1 },
-      state.plan.weeks.length,
+      weeksCount,
       daysCount,
     )
   }
@@ -235,47 +388,49 @@ export function getNextCursor(state) {
     if (!completed.has(index)) return { ...current, day: index }
   }
 
-  return current
+  return advanceCursor(
+    { ...current, day: daysCount - 1 },
+    weeksCount,
+    daysCount,
+  )
 }
 
-// Detecta si esta sesión cierra la última semana del bloque actual.
+export function getCompletedCycleSessions(state, month) {
+  const stored = Number(state?.cycleSessions)
+  if (Number.isFinite(stored)) return Math.max(0, Math.round(stored))
+
+  // Compatibilidad con estados anteriores al contador de sesiones.
+  const targetMonth = Number(month) || Number(state?.cursor?.month) || 1
+  return (Array.isArray(state?.history) ? state.history : []).filter(
+    (entry) => entry?.month === targetMonth,
+  ).length
+}
+
+// El bloque dura exactamente days.length * 4 sesiones. No depende de fechas
+// calendario ni de completar la última semana: cada finalización suma una.
 export function getCycleCompletion(state) {
-  const session = state.session
+  const session = state?.session
   if (!session) return null
 
-  const totalWeeks = state.plan.weeks.length
-  if (session.week < totalWeeks - 1) return null
-
-  const daysCount = state.plan.weeks[session.week]?.days.length ?? 0
+  const weeks = Array.isArray(state?.plan?.weeks) ? state.plan.weeks : []
+  const totalWeeks = Math.max(1, weeks.length)
+  const daysCount = Array.isArray(weeks[0]?.days)
+    ? weeks[0].days.length
+    : 0
   if (!daysCount) return null
 
-  const clearedAt =
-    Number(state.weekClears?.[`${session.month}-${session.week}`]) || 0
-  const completed = new Set()
-  state.history.forEach((entry) => {
-    if (
-      entry.month === session.month &&
-      entry.week === session.week &&
-      Number(entry.endedAt) > clearedAt
-    ) {
-      completed.add(entry.day)
-    }
-  })
+  const requiredSessions = daysCount * totalWeeks
+  const completed = getCompletedCycleSessions(state, session.month)
 
-  // Repetir un día ya completado no vuelve a cerrar el ciclo.
-  if (completed.has(session.day)) return null
-  completed.add(session.day)
-  if (completed.size < daysCount) return null
-
-  const sessions =
-    state.history.filter((entry) => entry.month === session.month).length + 1
+  if (completed >= requiredSessions) return null
+  if (completed + 1 < requiredSessions) return null
 
   return {
     month: session.month,
     week: session.week,
     totalWeeks,
     daysCount,
-    sessions,
+    sessions: completed + 1,
   }
 }
 
@@ -785,13 +940,18 @@ function reducer(state, action) {
       const stats = sessionStats(session)
       const cycle = getCycleCompletion(state)
       const nextCursor = cycle ? { ...state.cursor } : getNextCursor(state)
+      const cycleSessions = getCompletedCycleSessions(state, session.month) + 1
+      const sessionExercises = Array.isArray(session.snapshot?.exercises)
+        ? session.snapshot.exercises
+        : []
+      const history = Array.isArray(state.history) ? state.history : []
 
       const historyEntry = {
         id: uid('sesion'),
         month: session.month,
         week: session.week,
         day: session.day,
-        dayTitle: session.snapshot.title,
+        dayTitle: session.snapshot?.title ?? 'Entrenamiento',
         startedAt: session.startedAt,
         endedAt,
         duration: Math.max(0, endedAt - session.startedAt),
@@ -799,13 +959,13 @@ function reducer(state, action) {
         done: stats.done,
         skipped: stats.skipped,
         note: String(session.note ?? '').trim().slice(0, 240),
-        exercises: session.snapshot.exercises.map((exercise) => ({
+        exercises: sessionExercises.map((exercise) => ({
           key: exercise.key || slugify(exercise.name),
           name: exercise.name,
           sets: exercise.sets,
           reps: exercise.reps,
           weight: getEffectiveWeight(state, exercise),
-          status: session.status[exercise.id] ?? 'pending',
+          status: session.status?.[exercise.id] ?? 'pending',
         })),
       }
 
@@ -813,7 +973,8 @@ function reducer(state, action) {
         ...state,
         session: null,
         cursor: nextCursor,
-        history: [historyEntry, ...state.history].slice(0, 150),
+        cycleSessions,
+        history: [historyEntry, ...history].slice(0, 150),
         cycleCompletedPrompt: cycle
           ? {
               ...cycle,
@@ -833,11 +994,14 @@ function reducer(state, action) {
           day: 0,
         },
         session: null,
+        cycleSessions: 0,
         cycleCompletedPrompt: null,
+        cycleFinishedPending: false,
       }
     }
 
     case 'START_NEW_CYCLE': {
+      const archivedAt = Date.now()
       return {
         ...state,
         plan: createEmptyPlan(),
@@ -845,8 +1009,11 @@ function reducer(state, action) {
         cursor: { month: 1, week: 0, day: 0 },
         session: null,
         weekClears: {},
+        cycleSessions: 0,
         cycleCompletedPrompt: null,
+        cycleFinishedPending: false,
         archivedRoutine: snapshotRoutine(state),
+        routineHistory: archiveCurrentRoutine(state, archivedAt),
       }
     }
 
@@ -861,7 +1028,9 @@ function reducer(state, action) {
         routineStartedAt: archived.routineStartedAt,
         session: null,
         weekClears: {},
+        cycleSessions: 0,
         cycleCompletedPrompt: null,
+        cycleFinishedPending: false,
         archivedRoutine: null,
       }
     }
@@ -870,6 +1039,7 @@ function reducer(state, action) {
       if (!state.cycleCompletedPrompt) return state
       return {
         ...state,
+        cycleFinishedPending: true,
         cycleCompletedPrompt: {
           ...state.cycleCompletedPrompt,
           dismissed: true,
@@ -892,6 +1062,15 @@ function reducer(state, action) {
       return { ...state, session: null }
 
     case 'REPLACE_ROUTINE': {
+      const activePlanDays = Array.isArray(state.plan?.weeks?.[0]?.days)
+        ? state.plan.weeks[0].days
+        : []
+      const hasActiveDays = activePlanDays.length > 0
+      const routineHistory = hasActiveDays
+        ? archiveCurrentRoutine(state)
+        : Array.isArray(state.routineHistory)
+          ? state.routineHistory
+          : []
       const plan = buildPlanFromRoutine(action.days)
       const weights = {}
       plan.weeks[0]?.days.forEach((day) => {
@@ -916,9 +1095,22 @@ function reducer(state, action) {
         session: null,
         routineStartedAt: routineStartedAtForWeek(week),
         weekClears: {},
+        cycleSessions: 0,
         cycleCompletedPrompt: null,
+        cycleFinishedPending: false,
         archivedRoutine: null,
+        routineHistory,
       }
+    }
+
+    case 'DELETE_ARCHIVED_ROUTINE': {
+      const routineHistory = (state.routineHistory ?? []).filter(
+        (routine) => routine.id !== action.id,
+      )
+      if (routineHistory.length === (state.routineHistory ?? []).length) {
+        return state
+      }
+      return { ...state, routineHistory }
     }
 
     case 'REPLACE_STATE':
@@ -1201,6 +1393,46 @@ export function StoreProvider({ children }) {
     }
   }, [])
 
+  const deleteArchivedRoutine = useCallback(async (id) => {
+    const current = stateRef.current
+    if (!id || !(current.routineHistory ?? []).some((routine) => routine.id === id)) {
+      return { ok: false }
+    }
+
+    const next = {
+      ...current,
+      routineHistory: current.routineHistory.filter((routine) => routine.id !== id),
+    }
+
+    saveState(next)
+    dispatch({ type: 'DELETE_ARCHIVED_ROUTINE', id })
+
+    const user = sessionRef.current?.user
+    if (!user) return { ok: true }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      setSyncStatus('offline')
+      return { ok: true, pending: true }
+    }
+
+    setSyncStatus('syncing')
+    try {
+      await uploadUserData(user.id, next)
+      if (!mountedRef.current) return { ok: true }
+      setSyncStatus('synced')
+      setLastSyncedAt(Date.now())
+      return { ok: true }
+    } catch (error) {
+      if (!mountedRef.current) return { ok: false }
+      setSyncStatus('error')
+      setAuthError(
+        error instanceof Error
+          ? error.message
+          : 'No pudimos sincronizar el historial de rutinas.',
+      )
+      return { ok: false, error }
+    }
+  }, [])
+
   const value = useMemo(
     () => ({
       state,
@@ -1220,6 +1452,7 @@ export function StoreProvider({ children }) {
       signInWithGoogle: handleGoogleSignIn,
       signOut: handleSignOut,
       syncNow,
+      deleteArchivedRoutine,
       dismissAuthError: () => setAuthError(null),
     }),
     [
@@ -1236,6 +1469,7 @@ export function StoreProvider({ children }) {
       handleGoogleSignIn,
       handleSignOut,
       syncNow,
+      deleteArchivedRoutine,
     ],
   )
 

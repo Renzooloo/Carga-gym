@@ -301,6 +301,24 @@
   line-height: 1.4;
 }
 
+.weight-suggestion {
+  display: inline-flex;
+  min-height: 38px;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  padding: 0 10px;
+  border: 1px solid var(--yellow);
+  background: rgba(242, 201, 76, 0.14);
+  color: var(--ink);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.weight-suggestion:hover {
+  background: var(--yellow);
+}
+
 .field__error {
   color: var(--red);
   font-size: 11.5px;

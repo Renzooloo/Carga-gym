@@ -3,6 +3,7 @@ import {
   ArrowDown,
   ArrowUp,
   ChevronLeft,
+  History,
   Pencil,
   Plus,
   Trash2,
@@ -15,6 +16,7 @@ import {
   searchExercises,
 } from '../data/exercisesCatalog.js'
 import { formatWeight } from '../lib/format.js'
+import { findLastExerciseWeight } from '../lib/exerciseWeights.js'
 import { parseWeightInput } from '../lib/utils.js'
 
 const EMPTY_FORM = {
@@ -74,6 +76,13 @@ export default function ExerciseEditor({ open, weekId, dayId, onClose }) {
   const suggestions = suggestionsOpen
     ? searchExercises(form.name, collectUserExercises(state))
     : []
+  const lastKnownWeight =
+    view === 'form' ? findLastExerciseWeight(state, form.name) : null
+  const currentWeightValue = parseWeightInput(form.weight)
+  const showLastWeight =
+    lastKnownWeight !== null &&
+    lastKnownWeight > 0 &&
+    (currentWeightValue === null || currentWeightValue <= 0)
 
   function commitTitle() {
     const clean = title.trim()
@@ -445,6 +454,21 @@ export default function ExerciseEditor({ open, weekId, dayId, onClose }) {
               />
               <span className="field__suffix">kg</span>
             </span>
+            {showLastWeight && (
+              <button
+                type="button"
+                className="weight-suggestion"
+                onClick={() =>
+                  setForm((current) => ({
+                    ...current,
+                    weight: String(lastKnownWeight).replace('.', ','),
+                  }))
+                }
+              >
+                <History size={14} aria-hidden="true" />
+                Usar último: {formatWeight(lastKnownWeight)}
+              </button>
+            )}
             {errors.weight && <span className="field__error">{errors.weight}</span>}
             <span className="field__hint">0 = peso corporal. Se actualiza en todas las semanas.</span>
           </label>

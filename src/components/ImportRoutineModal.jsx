@@ -11,7 +11,9 @@ import {
 import ProgressPicker from './ProgressPicker.jsx'
 import { normalizeImportedRoutine } from './RoutineImporter.jsx'
 import { readFileAsText } from '../lib/backup.js'
+import { autofillRoutineWeights } from '../lib/exerciseWeights.js'
 import { parseBackupText } from '../lib/schema.js'
+import { useStore } from '../state/store.jsx'
 
 export function buildImportInstructions() {
   return `Actuá como entrenador y asistente de CARGA. Devolveme ÚNICAMENTE un bloque de datos limpio, sin explicaciones antes ni después.
@@ -95,6 +97,7 @@ export default function ImportRoutineModal({
   onConfirm,
   onCreateManual,
 }) {
+  const { state } = useStore()
   const [rawText, setRawText] = useState('')
   const [copied, setCopied] = useState(false)
   const [error, setError] = useState('')
@@ -208,9 +211,11 @@ export default function ImportRoutineModal({
 
   function confirmRoutine() {
     if (!parsedDays) return
-    onConfirm?.(parsedDays, {
+    const { days, filled } = autofillRoutineWeights(parsedDays, state)
+    onConfirm?.(days, {
       weekIndex: startWeek,
       dayIndex: Math.min(startDay, parsedDays.length - 1),
+      autoFilledWeights: filled,
     })
   }
 

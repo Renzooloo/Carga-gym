@@ -61,23 +61,36 @@ export function formatDuration(ms) {
   return `${totalSeconds} s`
 }
 
+export function dateValue(value) {
+  if (value === null || value === undefined || value === '') return 0
+  if (typeof value === 'number') return Number.isFinite(value) ? value : 0
+  const parsed = Date.parse(String(value))
+  return Number.isFinite(parsed) ? parsed : 0
+}
+
+export function isValidDate(value) {
+  return dateValue(value) > 0
+}
+
 export function formatLongDate(date = new Date()) {
   return capitalize(longDateFormatter.format(date))
 }
 
 export function formatShortDate(value) {
-  if (!value) return ''
-  return capitalize(shortDateFormatter.format(new Date(value)))
+  const timestamp = dateValue(value)
+  if (!timestamp) return ''
+  return capitalize(shortDateFormatter.format(new Date(timestamp)))
 }
 
 export function formatDateTime(value) {
-  if (!value) return ''
-  return dateTimeFormatter.format(new Date(value))
+  const timestamp = dateValue(value)
+  if (!timestamp) return ''
+  return dateTimeFormatter.format(new Date(timestamp))
 }
 
 export function formatRelative(value) {
-  if (!value) return ''
-  const then = new Date(value).getTime()
+  const then = dateValue(value)
+  if (!then) return ''
   const now = Date.now()
   const diffSeconds = Math.round((then - now) / 1000)
   const abs = Math.abs(diffSeconds)

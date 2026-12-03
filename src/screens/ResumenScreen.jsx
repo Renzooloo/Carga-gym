@@ -4,13 +4,16 @@ import {
   ChartColumn,
   Check,
   ChevronDown,
+  ChevronRight,
   ChevronUp,
   Dumbbell,
+  History,
   Minus,
   TrendingDown,
   TrendingUp,
   Trophy,
 } from 'lucide-react'
+import RoutineHistoryModal from '../components/RoutineHistoryModal.jsx'
 import {
   formatNumber,
   formatShortDate,
@@ -33,10 +36,12 @@ function exerciseKey(exercise) {
 
 function buildCatalog(state) {
   const catalog = new Map()
-  const week = state.plan.weeks[0]
+  const weeks = Array.isArray(state?.plan?.weeks) ? state.plan.weeks : []
+  const days = Array.isArray(weeks[0]?.days) ? weeks[0].days : []
 
-  week?.days.forEach((day, dayIndex) => {
-    day.exercises.forEach((exercise, position) => {
+  days.forEach((day, dayIndex) => {
+    const exercises = Array.isArray(day?.exercises) ? day.exercises : []
+    exercises.forEach((exercise, position) => {
       const key = exerciseKey(exercise)
       const existing = catalog.get(key)
       if (existing) {
@@ -46,31 +51,33 @@ function buildCatalog(state) {
 
       catalog.set(key, {
         key,
-        name: exercise.name,
+        name: exercise?.name || 'Ejercicio',
         planExercise: exercise,
-        baseWeight: Number(exercise.baseWeight) || 0,
+        baseWeight: Number(exercise?.baseWeight) || 0,
         days: new Set([dayIndex]),
         order: dayIndex * 100 + position,
       })
     })
   })
 
-  state.history.forEach((entry) => {
-    entry.exercises.forEach((exercise) => {
+  const history = Array.isArray(state?.history) ? state.history : []
+  history.forEach((entry) => {
+    const exercises = Array.isArray(entry?.exercises) ? entry.exercises : []
+    exercises.forEach((exercise) => {
       const key = exerciseKey(exercise)
       const existing = catalog.get(key)
 
       if (existing) {
-        existing.days.add(Number(entry.day) || 0)
+        existing.days.add(Number(entry?.day) || 0)
         return
       }
 
       catalog.set(key, {
         key,
-        name: exercise.name || 'Ejercicio',
+        name: exercise?.name || 'Ejercicio',
         planExercise: null,
         baseWeight: 0,
-        days: new Set([Number(entry.day) || 0]),
+        days: new Set([Number(entry?.day) || 0]),
         order: 10000 + catalog.size,
       })
     })
@@ -81,20 +88,22 @@ function buildCatalog(state) {
 
 function buildRecords(history) {
   const records = new Map()
+  const entries = Array.isArray(history) ? history : []
 
-  history.forEach((entry, index) => {
-    const date = Number(entry.endedAt) || Number(entry.startedAt) || 0
+  entries.forEach((entry, index) => {
+    const date = Number(entry?.endedAt) || Number(entry?.startedAt) || 0
+    const exercises = Array.isArray(entry?.exercises) ? entry.exercises : []
 
-    entry.exercises.forEach((exercise) => {
-      if (exercise.status !== 'done') return
+    exercises.forEach((exercise) => {
+      if (exercise?.status !== 'done') return
       const key = exerciseKey(exercise)
       if (!records.has(key)) records.set(key, [])
       records.get(key).push({
         key,
-        name: exercise.name,
-        weight: Number(exercise.weight) || 0,
+        name: exercise?.name || 'Ejercicio',
+        weight: Number(exercise?.weight) || 0,
         date,
-        day: Number(entry.day) || 0,
+        day: Number(entry?.day) || 0,
         index,
       })
     })
@@ -108,13 +117,16 @@ function buildRecords(history) {
 }
 
 function currentWeightFor(state, item, records) {
-  const stored = state.weights[item.key]
+  const weights = state?.weights && typeof state.weights === 'object' ? state.weights : {}
+  const stored = weights[item?.key]
   if (Number.isFinite(stored)) return stored
-  if (item.planExercise && Number(item.planExercise.baseWeight) > 0) {
+  if (item?.planExercise && Number(item.planExercise.baseWeight) > 0) {
     return Number(item.planExercise.baseWeight)
   }
-  if (records.length) return records[records.length - 1].weight
-  return Number(item.baseWeight) || 0
+  if (Array.isArray(records) && records.length) {
+    return records[records.length - 1].weight
+  }
+  return Number(item?.baseWeight) || 0
 }
 
 function deltaFor(value) {
@@ -139,18 +151,31 @@ export default function ResumenScreen() {
   const [openExercises, setOpenExercises] = useState(() => new Set())
   const [openHistory, setOpenHistory] = useState(() => new Set())
   const [pcOpen, setPcOpen] = useState(false)
+  const [routineHistoryOpen, setRoutineHistoryOpen] = useState(false)
+  const archivedRoutines = Array.isArray(state.routineHistory)
+    ? state.routineHistory.length
+    : 0
+  const cursor =
+    state.cursor && typeof state.cursor === 'object'
+      ? state.cursor
+      : { month: 1, week: 0, day: 0 }
+  const planWeeks = Array.isArray(state.plan?.weeks) ? state.plan.weeks : []
+  const planDays = Array.isArray(planWeeks[0]?.days) ? planWeeks[0].days : []
+  const rawHistory = Array.isArray(state.history) ? state.history : []
+  const weekClears =
+    state.weekClears && typeof state.weekClears === 'object' ? state.weekClears : {}
 
   const history = useMemo(
     () =>
-      [...state.history].sort(
-        (a, b) => (Number(b.endedAt) || 0) - (Number(a.endedAt) || 0),
+      [...rawHistory].sort(
+        (a, b) => (Number(b?.endedAt) || 0) - (Number(a?.endedAt) || 0),
       ),
-    [state.history],
+    [rawHistory],
   )
 
   const items = useMemo(() => {
     const catalog = buildCatalog(state)
-    const recordsMap = buildRecords(state.history)
+    const recordsMap = buildRecords(rawHistory)
 
     return catalog
       .map((item) => {
@@ -187,7 +212,7 @@ export default function ResumenScreen() {
         }
       })
       .sort((a, b) => a.order - b.order)
-  }, [state])
+  }, [state, rawHistory])
 
   const loadUps = useMemo(
     () =>
@@ -212,7 +237,7 @@ export default function ResumenScreen() {
     0,
   )
 
-  const dayFilters = (state.plan.weeks[0]?.days ?? []).map((day, index) => ({
+  const dayFilters = planDays.map((day, index) => ({
     id: String(index),
     label: `Día ${index + 1}`,
   }))
@@ -221,15 +246,15 @@ export default function ResumenScreen() {
     () =>
       Array.from({ length: 4 }, (_, weekIndex) => {
         const clearedAt =
-          Number(state.weekClears?.[`${state.cursor.month}-${weekIndex}`]) || 0
-        const dayCount = state.plan.weeks[0]?.days.length ?? 0
+          Number(weekClears[`${cursor.month}-${weekIndex}`]) || 0
+        const dayCount = planDays.length
         const days = Array.from({ length: dayCount }, (_, day) =>
           history.some(
             (entry) =>
-              entry.month === state.cursor.month &&
-              entry.week === weekIndex &&
-              entry.day === day &&
-              Number(entry.endedAt) > clearedAt,
+              entry?.month === cursor.month &&
+              entry?.week === weekIndex &&
+              entry?.day === day &&
+              Number(entry?.endedAt) > clearedAt,
           ),
         )
         return {
@@ -238,7 +263,7 @@ export default function ResumenScreen() {
           count: days.filter(Boolean).length,
         }
       }),
-    [history, state.cursor.month, state.plan, state.weekClears],
+    [history, cursor.month, planDays, weekClears],
   )
 
   function toggleSet(setter, id) {
@@ -258,7 +283,7 @@ export default function ResumenScreen() {
           <h1>Resumen</h1>
         </div>
         <span className="resumen__cycle">
-          Mes {state.cursor.month} · Semana {state.cursor.week + 1}/4
+          Mes {cursor.month} · Semana {cursor.week + 1}/4
         </span>
       </header>
 
@@ -273,8 +298,8 @@ export default function ResumenScreen() {
         <div className="resumen-stat">
           <span className="resumen-stat__label">Ciclo actual</span>
           <strong className="resumen-stat__cycle">
-            Mes {state.cursor.month}
-            <span> · Semana {state.cursor.week + 1}/4</span>
+            Mes {cursor.month}
+            <span> · Semana {cursor.week + 1}/4</span>
           </strong>
         </div>
         <div className="resumen-stat">
@@ -286,6 +311,27 @@ export default function ResumenScreen() {
         </div>
       </section>
 
+      <button
+        type="button"
+        className="routine-history-card"
+        onClick={() => setRoutineHistoryOpen(true)}
+      >
+        <span className="routine-history-card__icon" aria-hidden="true">
+          <History size={20} />
+        </span>
+        <span className="routine-history-card__text">
+          <strong>Historial de rutinas</strong>
+          <span>
+            {archivedRoutines === 0
+              ? 'Todavía no hay rutinas archivadas'
+              : `${archivedRoutines} ${
+                  archivedRoutines === 1 ? 'rutina archivada' : 'rutinas archivadas'
+                }`}
+          </span>
+        </span>
+        <ChevronRight size={20} aria-hidden="true" />
+      </button>
+
       <section className="resumen-section" aria-labelledby="attendance-title">
         <div className="resumen-section__head">
           <h2 id="attendance-title">Asistencia</h2>
@@ -294,7 +340,7 @@ export default function ResumenScreen() {
 
         <div className="attendance">
           {attendance.map((week) => {
-            const current = week.weekIndex === state.cursor.week
+            const current = week.weekIndex === cursor.week
             return (
               <div
                 key={week.weekIndex}
@@ -499,28 +545,34 @@ export default function ResumenScreen() {
             </div>
 
             <ul className="recent-list">
-              {history.map((entry) => {
-                const open = openHistory.has(entry.id)
+              {history.map((entry, entryIndex) => {
+                const entryId = entry?.id ?? `sesion-${entryIndex}`
+                const open = openHistory.has(entryId)
+                const entryExercises = Array.isArray(entry?.exercises)
+                  ? entry.exercises
+                  : []
                 return (
-                  <li key={entry.id} className="recent-item">
+                  <li key={entryId} className="recent-item">
                     <button
                       type="button"
                       className="recent-toggle"
-                      onClick={() => toggleSet(setOpenHistory, entry.id)}
+                      onClick={() => toggleSet(setOpenHistory, entryId)}
                       aria-expanded={open}
                     >
                       <span className="recent-toggle__text">
                         <span className="recent-toggle__date">
                           <CalendarDays size={13} aria-hidden="true" />
-                          {formatShortDate(entry.endedAt)}
+                          {formatShortDate(entry?.endedAt)}
                         </span>
                         <strong>
-                          Día {entry.day + 1} · {entry.dayTitle}
+                          Día {(Number(entry?.day) || 0) + 1} ·{' '}
+                          {entry?.dayTitle || 'Entrenamiento'}
                         </strong>
                       </span>
                       <span className="recent-toggle__meta">
                         <span>
-                          <strong>{entry.done}</strong>/{entry.total}
+                          <strong>{Number(entry?.done) || 0}</strong>/
+                          {Number(entry?.total) || 0}
                         </span>
                         {open ? (
                           <ChevronUp size={18} aria-hidden="true" />
@@ -532,30 +584,30 @@ export default function ResumenScreen() {
 
                     {open && (
                       <>
-                        {entry.note && (
+                        {entry?.note && (
                           <p className="recent-note">
                             <strong>Nota del día</strong>
                             {entry.note}
                           </p>
                         )}
                         <ul className="recent-detail">
-                          {entry.exercises.map((exercise, index) => (
-                            <li key={`${exercise.name}-${index}`}>
+                          {entryExercises.map((exercise, index) => (
+                            <li key={`${exercise?.name}-${index}`}>
                               <span className="recent-detail__name">
-                                {exercise.name}
+                                {exercise?.name || 'Ejercicio'}
                                 <small>
-                                  {exercise.sets} × {exercise.reps}
-                                  {exercise.status !== 'done' && (
-                                    <> · {STATUS_LABEL[exercise.status] ?? 'Pendiente'}</>
+                                  {exercise?.sets} × {exercise?.reps}
+                                  {exercise?.status !== 'done' && (
+                                    <> · {STATUS_LABEL[exercise?.status] ?? 'Pendiente'}</>
                                   )}
                                 </small>
                               </span>
                               <span
                                 className={`recent-detail__weight${
-                                  exercise.status !== 'done' ? ' is-muted' : ''
+                                  exercise?.status !== 'done' ? ' is-muted' : ''
                                 }`}
                               >
-                                {formatWeight(exercise.weight)}
+                                {formatWeight(exercise?.weight)}
                               </span>
                             </li>
                           ))}
@@ -569,6 +621,11 @@ export default function ResumenScreen() {
           </section>
         </>
       )}
+
+      <RoutineHistoryModal
+        open={routineHistoryOpen}
+        onClose={() => setRoutineHistoryOpen(false)}
+      />
     </div>
   )
 }

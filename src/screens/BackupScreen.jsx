@@ -160,6 +160,7 @@ export default function BackupScreen({
   }
 
   function handleImportRoutine(days, start = {}) {
+    const autoFilledWeights = Number(start.autoFilledWeights) || 0
     dispatch({
       type: 'REPLACE_ROUTINE',
       days,
@@ -167,7 +168,13 @@ export default function BackupScreen({
       dayIndex: start.dayIndex,
     })
     setRoutineOpen(false)
-    toast('Rutina cargada correctamente.')
+    toast(
+      autoFilledWeights > 0
+        ? `Rutina cargada. Se completaron automáticamente los pesos de ${autoFilledWeights} ${
+            autoFilledWeights === 1 ? 'ejercicio' : 'ejercicios'
+          } de tu rutina anterior.`
+        : 'Rutina cargada correctamente.',
+    )
   }
 
   function handleManualRoutine() {

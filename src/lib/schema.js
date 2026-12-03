@@ -226,6 +226,90 @@ function normalizeCyclePrompt(raw) {
   }
 }
 
+const ROUTINE_MONTHS = [
+  'Enero',
+  'Febrero',
+  'Marzo',
+  'Abril',
+  'Mayo',
+  'Junio',
+  'Julio',
+  'Agosto',
+  'Septiembre',
+  'Octubre',
+  'Noviembre',
+  'Diciembre',
+]
+
+function routineLabelForDate(at) {
+  const date = new Date(at)
+  if (Number.isNaN(date.getTime())) return 'Rutina archivada'
+  return `Rutina · ${ROUTINE_MONTHS[date.getMonth()]} ${date.getFullYear()}`
+}
+
+function timestampFor(value, fallback = Date.now()) {
+  const timestamp =
+    typeof value === 'number' ? value : Date.parse(String(value ?? ''))
+  return Number.isFinite(timestamp) && timestamp > 0 ? timestamp : fallback
+}
+
+function normalizeRoutineHistoryEntry(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+
+  const rawDays = Array.isArray(raw.days) ? raw.days.slice(0, MAX_DAYS) : []
+  const seenIds = new Set()
+  const days = rawDays
+    .map((rawDay, dayIndex) => {
+      try {
+        const day = normalizeDay(rawDay, `archivo-dia-${dayIndex + 1}`, seenIds)
+        const rawExercises = Array.isArray(rawDay.exercises) ? rawDay.exercises : []
+
+        return {
+          ...day,
+          name: day.title,
+          exercises: day.exercises.map((exercise, exerciseIndex) => {
+            const rawExercise = rawExercises[exerciseIndex] ?? {}
+            const weight = roundTo(
+              number(rawExercise.weight ?? exercise.baseWeight, exercise.baseWeight, 0, 500),
+              2,
+            )
+            const notes = text(
+              rawExercise.notes ?? rawExercise.note ?? exercise.note,
+              160,
+            )
+            return {
+              ...exercise,
+              baseWeight: weight,
+              weight,
+              notes,
+              note: notes,
+            }
+          }),
+        }
+      } catch {
+        return null
+      }
+    })
+    .filter(Boolean)
+
+  if (!days.length) return null
+
+  const archivedAt = new Date(
+    timestampFor(raw.archivedAt, Date.now()),
+  ).toISOString()
+
+  return {
+    id: text(raw.id, 100) || uid('rutina'),
+    archivedAt,
+    label: text(raw.label, 80) || routineLabelForDate(archivedAt),
+    weeksCompleted: Math.max(
+      0,
+      Math.min(MAX_WEEKS, Math.round(number(raw.weeksCompleted, 0, 0, MAX_WEEKS))),
+    ),
+    days,
+  }
+}
+
 function normalizeArchivedRoutine(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
 
@@ -233,7 +317,7 @@ function normalizeArchivedRoutine(raw) {
     const plan = normalizePlan(raw.plan)
     const cursorRaw =
       raw.cursor && typeof raw.cursor === 'object' ? raw.cursor : {}
-    const archivedAt = Number(raw.archivedAt)
+    const archivedAt = timestampFor(raw.archivedAt, Date.now())
 
     return {
       plan,
@@ -247,10 +331,9 @@ function normalizeArchivedRoutine(raw) {
       },
       routineStartedAt: normalizeStartedAt(
         raw.routineStartedAt,
-        Number.isFinite(archivedAt) && archivedAt > 0 ? archivedAt : Date.now(),
+        archivedAt,
       ),
-      archivedAt:
-        Number.isFinite(archivedAt) && archivedAt > 0 ? archivedAt : Date.now(),
+      archivedAt,
     }
   } catch {
     return null
@@ -289,8 +372,16 @@ export function normalizeState(input, { allowSession = true } = {}) {
     history,
     routineStartedAt: normalizeStartedAt(source.routineStartedAt, createdAt),
     weekClears: normalizeWeekClears(source.weekClears),
+    cycleSessions: Math.max(
+      0,
+      Math.round(number(source.cycleSessions, 0, 0, 9999)),
+    ),
     cycleCompletedPrompt: normalizeCyclePrompt(source.cycleCompletedPrompt),
+    cycleFinishedPending: Boolean(source.cycleFinishedPending),
     archivedRoutine: normalizeArchivedRoutine(source.archivedRoutine),
+    routineHistory: Array.isArray(source.routineHistory)
+      ? source.routineHistory.map(normalizeRoutineHistoryEntry).filter(Boolean)
+      : [],
     meta: {
       createdAt,
       lastExportedAt: Number.isFinite(Number(metaRaw.lastExportedAt))

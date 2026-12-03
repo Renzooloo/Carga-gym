@@ -4,6 +4,7 @@ import { useRegisterSW } from 'virtual:pwa-register/react'
 import AdminPanel from './components/AdminPanel.jsx'
 import Brand from './components/Brand.jsx'
 import CycleCompletedModal from './components/CycleCompletedModal.jsx'
+import CyclePendingWarningModal from './components/CyclePendingWarningModal.jsx'
 import ImportRoutineModal from './components/ImportRoutineModal.jsx'
 import { BottomNav, MobileHeader, Sidebar } from './components/Navigation.jsx'
 import OnboardingTourModal, {
@@ -58,6 +59,7 @@ export default function App() {
   const [installBannerDismissed, setInstallBannerDismissed] = useState(
     readInstallBannerDismissed,
   )
+  const [cycleWarningOpen, setCycleWarningOpen] = useState(false)
 
   const isAdmin =
     Boolean(user?.id) && user?.email?.toLowerCase() === ADMIN_EMAIL
@@ -66,7 +68,8 @@ export default function App() {
   const isBrandNew =
     planDays.length === 0 &&
     state.history.length === 0 &&
-    !state.archivedRoutine
+    !state.archivedRoutine &&
+    (state.routineHistory?.length ?? 0) === 0
   const navLocked = isBrandNew
   const activeView = navLocked ? 'today' : view
   const showInstallBanner =
@@ -129,6 +132,11 @@ export default function App() {
   }
 
   function handleStart(dayIndex) {
+    if (state.cycleFinishedPending && !state.session) {
+      setCycleWarningOpen(true)
+      return
+    }
+
     if (!state.session) {
       dispatch({
         type: 'START_SESSION',
@@ -172,11 +180,35 @@ export default function App() {
     toast('Podés elegir cómo seguir desde el aviso de Hoy.')
   }
 
+  function handleWarningLoadNew() {
+    setCycleWarningOpen(false)
+    handleNewCycle()
+  }
+
+  function handleWarningKeepOld() {
+    const firstDay = state.plan.weeks[0]?.days?.[0]
+    setCycleWarningOpen(false)
+    dispatch({ type: 'CONTINUE_CYCLE' })
+    setView('today')
+
+    if (!firstDay?.exercises.length) {
+      setView('plan')
+      toast('La rutina no tiene ejercicios en el Día 1. Editala desde Plan.')
+      return
+    }
+
+    dispatch({ type: 'START_SESSION', day: 0 })
+    setWorkoutOpen(true)
+    toast('Seguimos con tu rutina. Semana 1 · Día 1.')
+  }
+
   function handleImportRoutine(days, start = {}) {
     const firstRoutine =
       planDays.length === 0 &&
       state.history.length === 0 &&
-      !state.archivedRoutine
+      !state.archivedRoutine &&
+      (state.routineHistory?.length ?? 0) === 0
+    const autoFilledWeights = Number(start.autoFilledWeights) || 0
 
     dispatch({
       type: 'REPLACE_ROUTINE',
@@ -186,7 +218,13 @@ export default function App() {
     })
     setRoutineOpen(false)
     setView('today')
-    toast('Rutina cargada. ¡A entrenar!')
+    toast(
+      autoFilledWeights > 0
+        ? `Rutina cargada. Se completaron automáticamente los pesos de ${autoFilledWeights} ${
+            autoFilledWeights === 1 ? 'ejercicio' : 'ejercicios'
+          } de tu rutina anterior.`
+        : 'Rutina cargada. ¡A entrenar!',
+    )
     if (firstRoutine && !hasCompletedTour()) setTourOpen(true)
   }
 
@@ -194,7 +232,10 @@ export default function App() {
     const days = state.plan.weeks[0]?.days ?? []
     const hasDays = days.length > 0
     const firstRoutine =
-      !hasDays && state.history.length === 0 && !state.archivedRoutine
+      !hasDays &&
+      state.history.length === 0 &&
+      !state.archivedRoutine &&
+      (state.routineHistory?.length ?? 0) === 0
     const targetDayId = hasDays
       ? days[Math.min(state.cursor.day, days.length - 1)]?.id ?? days[0].id
       : 'semana-1-dia-1'
@@ -358,6 +399,14 @@ export default function App() {
 
       {tourOpen && (
         <OnboardingTourModal open onClose={() => setTourOpen(false)} />
+      )}
+
+      {cycleWarningOpen && (
+        <CyclePendingWarningModal
+          open
+          onLoadNew={handleWarningLoadNew}
+          onKeepOld={handleWarningKeepOld}
+        />
       )}
 
       {state.cycleCompletedPrompt &&

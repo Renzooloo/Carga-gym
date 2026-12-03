@@ -10,7 +10,10 @@ export default function EmptyRoutineState({ onOpenImport, onCreateManual }) {
   const { toast } = useToast()
   const fileRef = useRef(null)
   const archived = state.archivedRoutine
-  const isNewUser = state.history.length === 0 && !archived
+  const isNewUser =
+    state.history.length === 0 &&
+    !archived &&
+    (state.routineHistory?.length ?? 0) === 0
 
   async function handleRestoreFile(event) {
     const file = event.target.files?.[0]
