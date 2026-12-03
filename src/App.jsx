@@ -3,8 +3,9 @@ import { RefreshCw, TriangleAlert, X } from 'lucide-react'
 import { useRegisterSW } from 'virtual:pwa-register/react'
 import AdminPanel from './components/AdminPanel.jsx'
 import Brand from './components/Brand.jsx'
+import CycleCompletedModal from './components/CycleCompletedModal.jsx'
+import ImportRoutineModal from './components/ImportRoutineModal.jsx'
 import { BottomNav, MobileHeader, Sidebar } from './components/Navigation.jsx'
-import OnboardingRoutineScreen from './components/OnboardingRoutineScreen.jsx'
 import SummarySheet from './components/SummarySheet.jsx'
 import { useToast } from './components/Toast.jsx'
 import WelcomeScreen from './components/WelcomeScreen.jsx'
@@ -37,6 +38,7 @@ export default function App() {
   const [summary, setSummary] = useState(null)
   const [updateDismissed, setUpdateDismissed] = useState(false)
   const [routineOpen, setRoutineOpen] = useState(false)
+  const [planEditRequest, setPlanEditRequest] = useState(null)
   const [adminReturnView, setAdminReturnView] = useState('today')
 
   const isAdmin =
@@ -105,6 +107,63 @@ export default function App() {
     toast('Sesión descartada')
   }
 
+  function handleContinueCycle() {
+    dispatch({ type: 'CONTINUE_CYCLE' })
+    setSummary(null)
+    setView('today')
+    toast('Nuevo bloque iniciado. Seguimos con la misma rutina.')
+  }
+
+  function handleNewCycle() {
+    dispatch({ type: 'START_NEW_CYCLE' })
+    setSummary(null)
+    setView('today')
+    setRoutineOpen(true)
+  }
+
+  function handleDeferCycle() {
+    dispatch({ type: 'DEFER_CYCLE_PROMPT' })
+    toast('Podés elegir cómo seguir desde el aviso de Hoy.')
+  }
+
+  function handleImportRoutine(days, start = {}) {
+    dispatch({
+      type: 'REPLACE_ROUTINE',
+      days,
+      weekIndex: start.weekIndex,
+      dayIndex: start.dayIndex,
+    })
+    setRoutineOpen(false)
+    setView('today')
+    toast('Rutina cargada. ¡A entrenar!')
+  }
+
+  function handleCreateManualRoutine() {
+    const days = state.plan.weeks[0]?.days ?? []
+    const hasDays = days.length > 0
+    const targetDayId = hasDays
+      ? days[Math.min(state.cursor.day, days.length - 1)]?.id ?? days[0].id
+      : 'semana-1-dia-1'
+
+    if (!hasDays) {
+      dispatch({
+        type: 'REPLACE_ROUTINE',
+        days: [{ name: 'Día 1', exercises: [] }],
+        weekIndex: 0,
+        dayIndex: 0,
+      })
+    }
+
+    setRoutineOpen(false)
+    setView('plan')
+    setPlanEditRequest({ dayId: targetDayId, at: Date.now() })
+    toast(
+      hasDays
+        ? 'Abrimos Plan para que edites tu rutina.'
+        : 'Día 1 creado. Agregá tus ejercicios desde Plan.',
+    )
+  }
+
   function handleUpdate() {
     if (state.session) {
       toast('Terminá la sesión para aplicar la actualización.')
@@ -125,19 +184,6 @@ export default function App() {
 
   if (!user && !guest) {
     return <WelcomeScreen />
-  }
-
-  const hasDays = (state.plan.weeks[0]?.days.length ?? 0) > 0
-
-  if (!hasDays) {
-    return (
-      <OnboardingRoutineScreen
-        onDone={(target) => {
-          setView(target === 'plan' ? 'plan' : 'today')
-          window.scrollTo({ top: 0, behavior: 'instant' })
-        }}
-      />
-    )
   }
 
   return (
@@ -184,6 +230,7 @@ export default function App() {
             <TodayScreen
               onStart={handleStart}
               onOpenRoutine={() => setRoutineOpen(true)}
+              onCreateManual={handleCreateManualRoutine}
             />
           )}
           {view === 'resumen' && <ResumenScreen />}
@@ -191,9 +238,14 @@ export default function App() {
             <PlanScreen
               onOpenSession={() => setWorkoutOpen(true)}
               onOpenRoutine={() => setRoutineOpen(true)}
+              onCreateManual={handleCreateManualRoutine}
+              editDayRequest={planEditRequest}
+              onEditRequestHandled={() => setPlanEditRequest(null)}
             />
           )}
-          {view === 'backup' && <BackupScreen install={install} />}
+          {view === 'backup' && (
+            <BackupScreen install={install} onCreateManual={handleCreateManualRoutine} />
+          )}
           {view === 'admin' && isAdmin && <AdminPanel />}
         </main>
 
@@ -219,16 +271,25 @@ export default function App() {
       )}
 
       {routineOpen && (
-        <div className="onboarding-overlay">
-          <OnboardingRoutineScreen
-            onClose={() => setRoutineOpen(false)}
-            onDone={(target) => {
-              setRoutineOpen(false)
-              changeView(target === 'plan' ? 'plan' : 'today')
-            }}
-          />
-        </div>
+        <ImportRoutineModal
+          onClose={() => setRoutineOpen(false)}
+          onConfirm={handleImportRoutine}
+          onCreateManual={handleCreateManualRoutine}
+        />
       )}
+
+      {state.cycleCompletedPrompt &&
+        !state.cycleCompletedPrompt.dismissed &&
+        !summary &&
+        !workoutOpen &&
+        !routineOpen && (
+          <CycleCompletedModal
+            prompt={state.cycleCompletedPrompt}
+            onContinue={handleContinueCycle}
+            onNewRoutine={handleNewCycle}
+            onLater={handleDeferCycle}
+          />
+        )}
 
       {needRefresh && !updateDismissed && !workoutOpen && (
         <div className="update-banner" role="status">

@@ -17,7 +17,7 @@ import {
   Upload,
   UserRound,
 } from 'lucide-react'
-import OnboardingRoutineScreen from '../components/OnboardingRoutineScreen.jsx'
+import ImportRoutineModal from '../components/ImportRoutineModal.jsx'
 import Sheet from '../components/Sheet.jsx'
 import { useToast } from '../components/Toast.jsx'
 import { downloadBackup, readFileAsText } from '../lib/backup.js'
@@ -30,7 +30,7 @@ import {
 } from '../lib/format.js'
 import { useStore } from '../state/store.jsx'
 
-export default function BackupScreen({ install }) {
+export default function BackupScreen({ install, onCreateManual }) {
   const {
     state,
     dispatch,
@@ -137,6 +137,22 @@ export default function BackupScreen({ install }) {
     dispatch({ type: 'REPLACE_STATE', state: pendingImport.state })
     setPendingImport(null)
     toast('Respaldo importado. Tus datos están restaurados.')
+  }
+
+  function handleImportRoutine(days, start = {}) {
+    dispatch({
+      type: 'REPLACE_ROUTINE',
+      days,
+      weekIndex: start.weekIndex,
+      dayIndex: start.dayIndex,
+    })
+    setRoutineOpen(false)
+    toast('Rutina cargada correctamente.')
+  }
+
+  function handleManualRoutine() {
+    setRoutineOpen(false)
+    onCreateManual?.()
   }
 
   async function handleInstall() {
@@ -438,12 +454,11 @@ export default function BackupScreen({ install }) {
       </Sheet>
 
       {routineOpen && (
-        <div className="onboarding-overlay">
-          <OnboardingRoutineScreen
-            onClose={() => setRoutineOpen(false)}
-            onDone={() => setRoutineOpen(false)}
-          />
-        </div>
+        <ImportRoutineModal
+          onClose={() => setRoutineOpen(false)}
+          onConfirm={handleImportRoutine}
+          onCreateManual={handleManualRoutine}
+        />
       )}
     </div>
   )

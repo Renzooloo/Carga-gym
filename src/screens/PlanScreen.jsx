@@ -10,6 +10,7 @@ import {
   Timer,
   Trash2,
 } from 'lucide-react'
+import EmptyRoutineState from '../components/EmptyRoutineState.jsx'
 import ExerciseEditor from '../components/ExerciseEditor.jsx'
 import ExerciseNoteSheet from '../components/ExerciseNoteSheet.jsx'
 import RoutineRenewalCard from '../components/RoutineRenewalCard.jsx'
@@ -19,7 +20,13 @@ import { getEffectiveWeight, useStore } from '../state/store.jsx'
 import { MAX_DAYS } from '../lib/schema.js'
 import { formatWeight } from '../lib/format.js'
 
-export default function PlanScreen({ onOpenSession, onOpenRoutine }) {
+export default function PlanScreen({
+  onOpenSession,
+  onOpenRoutine,
+  onCreateManual,
+  editDayRequest,
+  onEditRequestHandled,
+}) {
   const { state, dispatch } = useStore()
   const { toast } = useToast()
   const week = state.plan.weeks[0]
@@ -40,6 +47,25 @@ export default function PlanScreen({ onOpenSession, onOpenRoutine }) {
     const focusDay = state.plan.weeks[0].days[state.cursor.day]
     if (focusDay) setOpenDays(new Set([focusDay.id]))
   }, [state.cursor.day]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!editDayRequest || !week.days.length) return
+    const target =
+      week.days.find((day) => day.id === editDayRequest.dayId) ?? week.days[0]
+    if (!target) return
+    setOpenDays(new Set([target.id]))
+    setEditorTarget({ dayId: target.id })
+    onEditRequestHandled?.()
+  }, [editDayRequest, week.days.length]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!week.days.length) {
+    return (
+      <EmptyRoutineState
+        onOpenImport={onOpenRoutine}
+        onCreateManual={onCreateManual}
+      />
+    )
+  }
 
   function toggleDay(dayId) {
     setOpenDays((current) => {

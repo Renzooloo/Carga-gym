@@ -7,6 +7,7 @@ import {
   StickyNote,
   Timer,
 } from 'lucide-react'
+import EmptyRoutineState from '../components/EmptyRoutineState.jsx'
 import ExerciseNoteSheet from '../components/ExerciseNoteSheet.jsx'
 import PlateRing from '../components/PlateRing.jsx'
 import ProgressPicker from '../components/ProgressPicker.jsx'
@@ -29,7 +30,11 @@ function clampedDay(index, daysCount) {
   return Math.max(0, Math.min(Number(index) || 0, Math.max(0, daysCount - 1)))
 }
 
-export default function TodayScreen({ onStart, onOpenRoutine }) {
+export default function TodayScreen({
+  onStart,
+  onOpenRoutine,
+  onCreateManual,
+}) {
   const { state, dispatch } = useStore()
   const { toast } = useToast()
   const [positionOpen, setPositionOpen] = useState(false)
@@ -93,6 +98,15 @@ export default function TodayScreen({ onStart, onOpenRoutine }) {
     state.cursor.day,
     state.history.length,
   ])
+
+  if (!week?.days?.length) {
+    return (
+      <EmptyRoutineState
+        onOpenImport={onOpenRoutine}
+        onCreateManual={onCreateManual}
+      />
+    )
+  }
 
   function requestDay(index) {
     if (isTraining) return
@@ -308,6 +322,19 @@ export default function TodayScreen({ onStart, onOpenRoutine }) {
           <CalendarDays size={17} aria-hidden="true" />
           Cambiar semana y día
         </button>
+
+        {state.cycleCompletedPrompt?.dismissed && (
+          <div className="cycle-banner">
+            <span>Completaste el ciclo anterior</span>
+            <button
+              type="button"
+              className="text-button"
+              onClick={() => dispatch({ type: 'OPEN_CYCLE_PROMPT' })}
+            >
+              Elegir cómo seguir
+            </button>
+          </div>
+        )}
       </section>
 
       <RoutineRenewalCard onOpenRoutine={onOpenRoutine} />

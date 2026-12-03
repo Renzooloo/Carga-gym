@@ -110,6 +110,25 @@
   border-color: var(--sync-ok-bright);
 }
 
+.btn--import-dark {
+  border-color: #18221d;
+  background: #18221d;
+  color: #f5f2eb;
+}
+
+.btn--import-dark:hover:not(:disabled),
+.btn--import-dark:active:not(:disabled) {
+  border-color: var(--pine-3);
+  background: var(--pine-3);
+}
+
+.btn--import-copied {
+  border-color: var(--sync-ok);
+  background: var(--sync-ok);
+  color: var(--sync-ink);
+  font-weight: 700;
+}
+
 .btn--small {
   min-height: 44px;
   padding: 0 12px;

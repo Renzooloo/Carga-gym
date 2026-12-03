@@ -62,6 +62,8 @@ export function createInitialState() {
     history: [],
     routineStartedAt: new Date().toISOString(),
     weekClears: {},
+    cycleCompletedPrompt: null,
+    archivedRoutine: null,
     meta: {
       createdAt: Date.now(),
       lastExportedAt: null,
@@ -236,13 +238,55 @@ export function getNextCursor(state) {
   return current
 }
 
+// Detecta si esta sesión cierra la última semana del bloque actual.
+export function getCycleCompletion(state) {
+  const session = state.session
+  if (!session) return null
+
+  const totalWeeks = state.plan.weeks.length
+  if (session.week < totalWeeks - 1) return null
+
+  const daysCount = state.plan.weeks[session.week]?.days.length ?? 0
+  if (!daysCount) return null
+
+  const clearedAt =
+    Number(state.weekClears?.[`${session.month}-${session.week}`]) || 0
+  const completed = new Set()
+  state.history.forEach((entry) => {
+    if (
+      entry.month === session.month &&
+      entry.week === session.week &&
+      Number(entry.endedAt) > clearedAt
+    ) {
+      completed.add(entry.day)
+    }
+  })
+
+  // Repetir un día ya completado no vuelve a cerrar el ciclo.
+  if (completed.has(session.day)) return null
+  completed.add(session.day)
+  if (completed.size < daysCount) return null
+
+  const sessions =
+    state.history.filter((entry) => entry.month === session.month).length + 1
+
+  return {
+    month: session.month,
+    week: session.week,
+    totalWeeks,
+    daysCount,
+    sessions,
+  }
+}
+
 export function buildSessionSummary(state) {
   const session = state.session
   if (!session) return null
 
   const endedAt = Date.now()
   const stats = sessionStats(session)
-  const nextCursor = getNextCursor(state)
+  const cycle = getCycleCompletion(state)
+  const nextCursor = cycle ? { ...state.cursor } : getNextCursor(state)
   const nextWeek = state.plan.weeks[nextCursor.week]
   const nextDay = nextWeek?.days[nextCursor.day]
 
@@ -256,11 +300,12 @@ export function buildSessionSummary(state) {
     day: session.day,
     ...stats,
     nextCursor,
-    nextTitle: nextDay?.title ?? '',
+    nextTitle: cycle ? '' : nextDay?.title ?? '',
     nextDayNumber: nextCursor.day + 1,
     nextWeekNumber: nextCursor.week + 1,
     exerciseCount: session.snapshot.exercises.length,
     note: String(session.note ?? '').trim().slice(0, 240),
+    cycleCompleted: Boolean(cycle),
   }
 }
 
@@ -331,6 +376,24 @@ export function buildPlanFromRoutine(days) {
   }
 
   return replicateCanonicalDays(base)
+}
+
+function snapshotRoutine(state) {
+  return {
+    plan: {
+      weeks: state.plan.weeks.map((week) => ({
+        ...week,
+        days: week.days.map((day) => ({
+          ...day,
+          exercises: day.exercises.map((exercise) => ({ ...exercise })),
+        })),
+      })),
+    },
+    weights: { ...state.weights },
+    cursor: { ...state.cursor },
+    routineStartedAt: state.routineStartedAt,
+    archivedAt: Date.now(),
+  }
 }
 
 function updateDay(state, weekId, dayId, updater) {
@@ -720,7 +783,8 @@ function reducer(state, action) {
       const { session } = state
       const endedAt = Number(action.endedAt) || Date.now()
       const stats = sessionStats(session)
-      const nextCursor = getNextCursor(state)
+      const cycle = getCycleCompletion(state)
+      const nextCursor = cycle ? { ...state.cursor } : getNextCursor(state)
 
       const historyEntry = {
         id: uid('sesion'),
@@ -750,6 +814,77 @@ function reducer(state, action) {
         session: null,
         cursor: nextCursor,
         history: [historyEntry, ...state.history].slice(0, 150),
+        cycleCompletedPrompt: cycle
+          ? {
+              ...cycle,
+              completedAt: endedAt,
+              dismissed: false,
+            }
+          : state.cycleCompletedPrompt,
+      }
+    }
+
+    case 'CONTINUE_CYCLE': {
+      return {
+        ...state,
+        cursor: {
+          month: state.cursor.month + 1,
+          week: 0,
+          day: 0,
+        },
+        session: null,
+        cycleCompletedPrompt: null,
+      }
+    }
+
+    case 'START_NEW_CYCLE': {
+      return {
+        ...state,
+        plan: createEmptyPlan(),
+        weights: {},
+        cursor: { month: 1, week: 0, day: 0 },
+        session: null,
+        weekClears: {},
+        cycleCompletedPrompt: null,
+        archivedRoutine: snapshotRoutine(state),
+      }
+    }
+
+    case 'RESTORE_ARCHIVED_ROUTINE': {
+      if (!state.archivedRoutine) return state
+      const archived = state.archivedRoutine
+      return {
+        ...state,
+        plan: archived.plan,
+        weights: archived.weights,
+        cursor: archived.cursor,
+        routineStartedAt: archived.routineStartedAt,
+        session: null,
+        weekClears: {},
+        cycleCompletedPrompt: null,
+        archivedRoutine: null,
+      }
+    }
+
+    case 'DEFER_CYCLE_PROMPT': {
+      if (!state.cycleCompletedPrompt) return state
+      return {
+        ...state,
+        cycleCompletedPrompt: {
+          ...state.cycleCompletedPrompt,
+          dismissed: true,
+        },
+      }
+    }
+
+    case 'OPEN_CYCLE_PROMPT': {
+      if (!state.cycleCompletedPrompt) return state
+      return {
+        ...state,
+        cycleCompletedPrompt: {
+          ...state.cycleCompletedPrompt,
+          dismissed: false,
+        },
       }
     }
 
@@ -781,6 +916,8 @@ function reducer(state, action) {
         session: null,
         routineStartedAt: routineStartedAtForWeek(week),
         weekClears: {},
+        cycleCompletedPrompt: null,
+        archivedRoutine: null,
       }
     }
 

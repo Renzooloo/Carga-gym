@@ -205,6 +205,58 @@ function normalizeSession(raw, plan) {
   }
 }
 
+function normalizeCyclePrompt(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+
+  const completedAt = Number(raw.completedAt)
+
+  return {
+    month: Math.max(1, Math.round(number(raw.month, 1, 1, 999))),
+    week: Math.round(number(raw.week, MAX_WEEKS - 1, 0, MAX_WEEKS - 1)),
+    totalWeeks: Math.max(
+      1,
+      Math.round(number(raw.totalWeeks, MAX_WEEKS, 1, MAX_WEEKS)),
+    ),
+    daysCount: Math.max(0, Math.round(number(raw.daysCount, 0, 0, MAX_DAYS))),
+    sessions: Math.max(0, Math.round(number(raw.sessions, 0, 0, 500))),
+    completedAt: Number.isFinite(completedAt) && completedAt > 0
+      ? completedAt
+      : Date.now(),
+    dismissed: Boolean(raw.dismissed),
+  }
+}
+
+function normalizeArchivedRoutine(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+
+  try {
+    const plan = normalizePlan(raw.plan)
+    const cursorRaw =
+      raw.cursor && typeof raw.cursor === 'object' ? raw.cursor : {}
+    const archivedAt = Number(raw.archivedAt)
+
+    return {
+      plan,
+      weights: normalizeWeights(raw.weights),
+      cursor: {
+        month: Math.max(1, Math.round(number(cursorRaw.month, 1, 1, 999))),
+        week: Math.round(
+          number(cursorRaw.week, 0, 0, plan.weeks.length - 1),
+        ),
+        day: Math.round(number(cursorRaw.day, 0, 0, MAX_DAYS - 1)),
+      },
+      routineStartedAt: normalizeStartedAt(
+        raw.routineStartedAt,
+        Number.isFinite(archivedAt) && archivedAt > 0 ? archivedAt : Date.now(),
+      ),
+      archivedAt:
+        Number.isFinite(archivedAt) && archivedAt > 0 ? archivedAt : Date.now(),
+    }
+  } catch {
+    return null
+  }
+}
+
 export function normalizeState(input, { allowSession = true } = {}) {
   if (!input || typeof input !== 'object') fail('El archivo no contiene datos válidos.')
 
@@ -237,6 +289,8 @@ export function normalizeState(input, { allowSession = true } = {}) {
     history,
     routineStartedAt: normalizeStartedAt(source.routineStartedAt, createdAt),
     weekClears: normalizeWeekClears(source.weekClears),
+    cycleCompletedPrompt: normalizeCyclePrompt(source.cycleCompletedPrompt),
+    archivedRoutine: normalizeArchivedRoutine(source.archivedRoutine),
     meta: {
       createdAt,
       lastExportedAt: Number.isFinite(Number(metaRaw.lastExportedAt))
