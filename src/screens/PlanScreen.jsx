@@ -2,29 +2,39 @@ import { Fragment, useEffect, useState } from 'react'
 import {
   ChevronDown,
   ChevronUp,
+  Eraser,
+  FilePlus2,
   Pencil,
-  RotateCcw,
+  Plus,
+  StickyNote,
   Timer,
+  Trash2,
 } from 'lucide-react'
 import ExerciseEditor from '../components/ExerciseEditor.jsx'
+import ExerciseNoteSheet from '../components/ExerciseNoteSheet.jsx'
+import RoutineRenewalCard from '../components/RoutineRenewalCard.jsx'
 import Sheet from '../components/Sheet.jsx'
 import { useToast } from '../components/Toast.jsx'
 import { getEffectiveWeight, useStore } from '../state/store.jsx'
+import { MAX_DAYS } from '../lib/schema.js'
 import { formatWeight } from '../lib/format.js'
 
-export default function PlanScreen({ onOpenSession }) {
+export default function PlanScreen({ onOpenSession, onOpenRoutine }) {
   const { state, dispatch } = useStore()
   const { toast } = useToast()
   const week = state.plan.weeks[0]
   const [openDays, setOpenDays] = useState(() => new Set([week.days[state.cursor.day]?.id]))
   const [editorTarget, setEditorTarget] = useState(null)
-  const [resetOpen, setResetOpen] = useState(false)
+  const [deleteTarget, setDeleteTarget] = useState(null)
+  const [noteTarget, setNoteTarget] = useState(null)
+  const [clearOpen, setClearOpen] = useState(false)
 
   const sessionActive = Boolean(state.session)
   const totalExercises = week.days.reduce(
     (sum, day) => sum + day.exercises.length,
     0,
   )
+  const canAddDay = week.days.length < MAX_DAYS
 
   useEffect(() => {
     const focusDay = state.plan.weeks[0].days[state.cursor.day]
@@ -40,10 +50,48 @@ export default function PlanScreen({ onOpenSession }) {
     })
   }
 
-  function confirmReset() {
-    dispatch({ type: 'RESET_PLAN' })
-    setResetOpen(false)
-    toast('Planificación reiniciada')
+  function addDay() {
+    dispatch({ type: 'ADD_DAY' })
+    toast('Día agregado. Tocá Editar para ponerle nombre y ejercicios.')
+  }
+
+  function requestDeleteDay(day, dayIndex) {
+    if (sessionActive) return
+    if (day.exercises.length) {
+      setDeleteTarget({ dayId: day.id, dayIndex, day })
+      return
+    }
+    dispatch({ type: 'DELETE_DAY', weekId: week.id, dayId: day.id })
+    toast(`Día ${dayIndex + 1} eliminado`)
+  }
+
+  function confirmDeleteDay() {
+    if (!deleteTarget) return
+    dispatch({
+      type: 'DELETE_DAY',
+      weekId: week.id,
+      dayId: deleteTarget.dayId,
+    })
+    toast(`Día ${deleteTarget.dayIndex + 1} eliminado`)
+    setDeleteTarget(null)
+  }
+
+  function confirmClearWeek() {
+    dispatch({ type: 'CLEAR_WEEK' })
+    setClearOpen(false)
+    toast('Semana limpia. Los días, pesos e historial se conservan.')
+  }
+
+  function saveExerciseNote(note) {
+    if (!noteTarget) return
+    dispatch({
+      type: 'SET_EXERCISE_NOTE',
+      dayIndex: noteTarget.dayIndex,
+      exerciseIndex: noteTarget.exerciseIndex,
+      note,
+    })
+    setNoteTarget(null)
+    toast(note ? 'Nota guardada' : 'Nota eliminada')
   }
 
   return (
@@ -56,6 +104,8 @@ export default function PlanScreen({ onOpenSession }) {
           </p>
         </div>
       </header>
+
+      <RoutineRenewalCard onOpenRoutine={onOpenRoutine} />
 
       {sessionActive && (
         <div className="notice notice--dark">
@@ -109,6 +159,16 @@ export default function PlanScreen({ onOpenSession }) {
                   <Pencil size={16} aria-hidden="true" />
                   Editar
                 </button>
+
+                <button
+                  type="button"
+                  className="icon-button icon-button--small icon-button--danger plan-day__delete"
+                  onClick={() => requestDeleteDay(day, dayIndex)}
+                  disabled={sessionActive}
+                  aria-label={`Eliminar Día ${dayIndex + 1}, ${day.title}`}
+                >
+                  <Trash2 size={17} aria-hidden="true" />
+                </button>
               </div>
 
               <div className="plan-day__list">
@@ -129,7 +189,28 @@ export default function PlanScreen({ onOpenSession }) {
                             </li>
                           )}
                           <li>
-                            <span className="plan-ex__name">{exercise.name}</span>
+                            <div className="plan-ex__main">
+                              <span className="plan-ex__name">{exercise.name}</span>
+                              <button
+                                type="button"
+                                className={`plan-ex__note${
+                                  exercise.note ? ' has-note' : ''
+                                }`}
+                                onClick={() =>
+                                  setNoteTarget({
+                                    dayIndex,
+                                    exerciseIndex: index,
+                                    exercise,
+                                  })
+                                }
+                                aria-label={`${
+                                  exercise.note ? 'Editar' : 'Agregar'
+                                } nota de ${exercise.name}`}
+                              >
+                                <StickyNote size={11} aria-hidden="true" />
+                                <span>{exercise.note || 'Agregar nota'}</span>
+                              </button>
+                            </div>
                             <span className="plan-ex__meta">
                               {exercise.sets} × {exercise.reps}
                             </span>
@@ -152,23 +233,49 @@ export default function PlanScreen({ onOpenSession }) {
         })}
       </div>
 
-      <section className="plan__reset">
-        <div>
-          <h2>Reiniciar planificación</h2>
+      <button
+        type="button"
+        className="btn btn--ghost btn--block plan__add-day"
+        onClick={addDay}
+        disabled={!canAddDay || sessionActive}
+      >
+        <Plus size={19} aria-hidden="true" />
+        {canAddDay ? 'Agregar día' : `Máximo ${MAX_DAYS} días`}
+      </button>
+
+      <section className="plan__manage" aria-label="Acciones de la rutina">
+        <div className="plan__action">
+          <h2>Limpiar semana</h2>
           <p>
-            Vuelve a la rutina definitiva de 3 días. Se borran los pesos actuales
-            y la sesión en curso. El historial se conserva.
+            Destilda los días completados de la semana actual para arrancar
+            limpia. Conserva días, ejercicios, pesos e historial.
           </p>
+          <button
+            type="button"
+            className="btn btn--ghost"
+            onClick={() => setClearOpen(true)}
+            disabled={sessionActive}
+          >
+            <Eraser size={18} aria-hidden="true" />
+            Limpiar semana
+          </button>
         </div>
-        <button
-          type="button"
-          className="btn btn--ghost btn--danger-text"
-          onClick={() => setResetOpen(true)}
-          disabled={sessionActive}
-        >
-          <RotateCcw size={18} aria-hidden="true" />
-          Reiniciar plan
-        </button>
+
+        <div className="plan__action plan__action--accent">
+          <h2>Nueva rutina / Importar</h2>
+          <p>
+            Cargá una rutina nueva con IA, Excel/CSV o creala desde cero.
+          </p>
+          <button
+            type="button"
+            className="btn btn--yellow"
+            onClick={() => onOpenRoutine?.()}
+            disabled={sessionActive}
+          >
+            <FilePlus2 size={18} aria-hidden="true" />
+            Nueva rutina / Importar
+          </button>
+        </div>
       </section>
 
       {editorTarget && (
@@ -180,28 +287,84 @@ export default function PlanScreen({ onOpenSession }) {
         />
       )}
 
+      <ExerciseNoteSheet
+        open={Boolean(noteTarget)}
+        exerciseName={noteTarget?.exercise?.name ?? ''}
+        note={noteTarget?.exercise?.note ?? ''}
+        onSave={saveExerciseNote}
+        onClose={() => setNoteTarget(null)}
+      />
+
       <Sheet
-        open={resetOpen}
-        onClose={() => setResetOpen(false)}
-        title="Reiniciar planificación"
+        open={clearOpen}
+        onClose={() => setClearOpen(false)}
+        title="Limpiar semana"
         tone="light"
         size="auto"
       >
         <div className="dialog-copy">
           <p>
-            Se reemplaza la rutina por la versión definitiva de 3 días y se borran
-            los pesos actuales. Las {state.history.length} sesiones del historial se
-            conservan.
+            Se destildan los días completados de la{' '}
+            <strong>Semana {state.cursor.week + 1}</strong> para arrancar limpia.
+          </p>
+          <p>
+            Se conservan los días, los ejercicios, los pesos y las{' '}
+            {state.history.length} sesiones del historial.
           </p>
         </div>
         <div className="dialog-actions">
-          <button type="button" className="btn btn--ghost" onClick={() => setResetOpen(false)}>
+          <button
+            type="button"
+            className="btn btn--ghost"
+            onClick={() => setClearOpen(false)}
+          >
             Cancelar
           </button>
-          <button type="button" className="btn btn--danger" onClick={confirmReset}>
-            Reiniciar
+          <button
+            type="button"
+            className="btn btn--primary"
+            onClick={confirmClearWeek}
+          >
+            Limpiar semana
           </button>
         </div>
+      </Sheet>
+
+      <Sheet
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        title={`Eliminar Día ${(deleteTarget?.dayIndex ?? 0) + 1}`}
+        tone="light"
+        size="auto"
+      >
+        {deleteTarget && (
+          <>
+            <div className="dialog-copy">
+              <p>
+                Se elimina <strong>{deleteTarget.day.title}</strong> con{' '}
+                {deleteTarget.day.exercises.length} ejercicios. No se puede
+                deshacer.
+              </p>
+              <p>Los pesos y el historial se conservan.</p>
+            </div>
+            <div className="dialog-actions">
+              <button
+                type="button"
+                className="btn btn--ghost"
+                onClick={() => setDeleteTarget(null)}
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                className="btn btn--danger"
+                onClick={confirmDeleteDay}
+              >
+                Eliminar día
+              </button>
+            </div>
+          </>
+        )}
       </Sheet>
     </div>
   )

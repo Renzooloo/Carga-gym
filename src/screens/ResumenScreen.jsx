@@ -19,12 +19,7 @@ import {
 import { slugify } from '../lib/utils.js'
 import { useStore } from '../state/store.jsx'
 
-const FILTERS = [
-  { id: 'all', label: 'Todos' },
-  { id: '0', label: 'Día 1' },
-  { id: '1', label: 'Día 2' },
-  { id: '2', label: 'Día 3' },
-]
+const ALL_FILTER = { id: 'all', label: 'Todos' }
 
 const STATUS_LABEL = {
   done: 'Hecho',
@@ -217,15 +212,24 @@ export default function ResumenScreen() {
     0,
   )
 
+  const dayFilters = (state.plan.weeks[0]?.days ?? []).map((day, index) => ({
+    id: String(index),
+    label: `Día ${index + 1}`,
+  }))
+
   const attendance = useMemo(
     () =>
       Array.from({ length: 4 }, (_, weekIndex) => {
-        const days = [0, 1, 2].map((day) =>
+        const clearedAt =
+          Number(state.weekClears?.[`${state.cursor.month}-${weekIndex}`]) || 0
+        const dayCount = state.plan.weeks[0]?.days.length ?? 0
+        const days = Array.from({ length: dayCount }, (_, day) =>
           history.some(
             (entry) =>
               entry.month === state.cursor.month &&
               entry.week === weekIndex &&
-              entry.day === day,
+              entry.day === day &&
+              Number(entry.endedAt) > clearedAt,
           ),
         )
         return {
@@ -234,7 +238,7 @@ export default function ResumenScreen() {
           count: days.filter(Boolean).length,
         }
       }),
-    [history, state.cursor.month],
+    [history, state.cursor.month, state.plan, state.weekClears],
   )
 
   function toggleSet(setter, id) {
@@ -298,7 +302,7 @@ export default function ResumenScreen() {
               >
                 <div className="attendance__label">
                   <strong>Sem {week.weekIndex + 1}</strong>
-                  <span>{week.count}/3</span>
+                  <span>{week.count}/{week.days.length}</span>
                 </div>
                 <div className="attendance__days">
                   {week.days.map((done, dayIndex) => (
@@ -346,7 +350,7 @@ export default function ResumenScreen() {
             </div>
 
             <div className="progress-filters" role="group" aria-label="Filtrar por día">
-              {FILTERS.map((option) => (
+              {[ALL_FILTER, ...dayFilters].map((option) => (
                 <button
                   key={option.id}
                   type="button"
@@ -527,28 +531,36 @@ export default function ResumenScreen() {
                     </button>
 
                     {open && (
-                      <ul className="recent-detail">
-                        {entry.exercises.map((exercise, index) => (
-                          <li key={`${exercise.name}-${index}`}>
-                            <span className="recent-detail__name">
-                              {exercise.name}
-                              <small>
-                                {exercise.sets} × {exercise.reps}
-                                {exercise.status !== 'done' && (
-                                  <> · {STATUS_LABEL[exercise.status] ?? 'Pendiente'}</>
-                                )}
-                              </small>
-                            </span>
-                            <span
-                              className={`recent-detail__weight${
-                                exercise.status !== 'done' ? ' is-muted' : ''
-                              }`}
-                            >
-                              {formatWeight(exercise.weight)}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
+                      <>
+                        {entry.note && (
+                          <p className="recent-note">
+                            <strong>Nota del día</strong>
+                            {entry.note}
+                          </p>
+                        )}
+                        <ul className="recent-detail">
+                          {entry.exercises.map((exercise, index) => (
+                            <li key={`${exercise.name}-${index}`}>
+                              <span className="recent-detail__name">
+                                {exercise.name}
+                                <small>
+                                  {exercise.sets} × {exercise.reps}
+                                  {exercise.status !== 'done' && (
+                                    <> · {STATUS_LABEL[exercise.status] ?? 'Pendiente'}</>
+                                  )}
+                                </small>
+                              </span>
+                              <span
+                                className={`recent-detail__weight${
+                                  exercise.status !== 'done' ? ' is-muted' : ''
+                                }`}
+                              >
+                                {formatWeight(exercise.weight)}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </>
                     )}
                   </li>
                 )

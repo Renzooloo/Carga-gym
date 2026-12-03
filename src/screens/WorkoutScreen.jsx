@@ -145,11 +145,7 @@ export default function WorkoutScreen({ onClose, onFinish, onDiscard }) {
   }
 
   const requestFinish = () => {
-    if (stats.pending > 0) {
-      setFinishOpen(true)
-      return
-    }
-    onFinish()
+    setFinishOpen(true)
   }
 
   const finishNow = () => {
@@ -350,22 +346,46 @@ export default function WorkoutScreen({ onClose, onFinish, onDiscard }) {
       <Sheet
         open={finishOpen}
         onClose={() => setFinishOpen(false)}
-        title="¿Finalizar con pendientes?"
+        title={
+          stats.pending > 0 ? '¿Finalizar con pendientes?' : 'Finalizar entrenamiento'
+        }
         tone="light"
         size="auto"
       >
         <div className="dialog-copy">
-          <p>
-            Quedan <strong>{stats.pending}</strong>{' '}
-            {stats.pending === 1 ? 'ejercicio sin completar' : 'ejercicios sin completar'}.
-            La sesión se guarda y la rutina avanza.
-          </p>
+          {stats.pending > 0 ? (
+            <p>
+              Quedan <strong>{stats.pending}</strong>{' '}
+              {stats.pending === 1
+                ? 'ejercicio sin completar'
+                : 'ejercicios sin completar'}.
+              La sesión se guarda y la rutina avanza.
+            </p>
+          ) : (
+            <p>Todo listo. Guardá la sesión y la rutina avanza.</p>
+          )}
           {nextDay && (
             <p className="dialog-copy__next">
               Sigue: Día {nextCursor.day + 1} · {nextDay.title}
             </p>
           )}
         </div>
+
+        <label className="field finish-note">
+          <span className="field__label">
+            Nota del día / sensaciones (opcional)
+          </span>
+          <textarea
+            value={session.note ?? ''}
+            onChange={(event) =>
+              dispatch({ type: 'SET_SESSION_NOTE', note: event.target.value })
+            }
+            maxLength={240}
+            rows={3}
+            placeholder="Ej. Buena energía, el hombro molestó un poco en press."
+          />
+        </label>
+
         <div className="dialog-actions">
           <button
             type="button"
@@ -375,7 +395,7 @@ export default function WorkoutScreen({ onClose, onFinish, onDiscard }) {
             Seguir entrenando
           </button>
           <button type="button" className="btn btn--primary" onClick={finishNow}>
-            Finalizar igual
+            {stats.pending > 0 ? 'Finalizar igual' : 'Guardar sesión'}
           </button>
         </div>
       </Sheet>

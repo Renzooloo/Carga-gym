@@ -1,6 +1,9 @@
 import { Fragment, useEffect, useState } from 'react'
-import { CalendarDays, CornerUpLeft, Play, Timer } from 'lucide-react'
+import { CalendarDays, CornerUpLeft, Play, StickyNote, Timer } from 'lucide-react'
+import ExerciseNoteSheet from '../components/ExerciseNoteSheet.jsx'
 import PlateRing from '../components/PlateRing.jsx'
+import ProgressPicker from '../components/ProgressPicker.jsx'
+import RoutineRenewalCard from '../components/RoutineRenewalCard.jsx'
 import SessionTimer from '../components/SessionTimer.jsx'
 import Sheet from '../components/Sheet.jsx'
 import { useToast } from '../components/Toast.jsx'
@@ -8,27 +11,62 @@ import {
   getCompletedDays,
   getEffectiveWeight,
   getWeek,
+  sessionStats,
+  shouldRenewRoutine,
   useStore,
 } from '../state/store.jsx'
 import { formatDuration, formatRelative, weightParts } from '../lib/format.js'
 import { titleParts, totalSets } from '../lib/utils.js'
 
-export default function TodayScreen({ onStart }) {
-  const { state } = useStore()
+function clampedDay(index, daysCount) {
+  return Math.max(0, Math.min(Number(index) || 0, Math.max(0, daysCount - 1)))
+}
+
+export default function TodayScreen({ onStart, onOpenRoutine }) {
+  const { state, dispatch } = useStore()
   const { toast } = useToast()
-  const [selectorOpen, setSelectorOpen] = useState(false)
+  const [positionOpen, setPositionOpen] = useState(false)
+  const [positionWeek, setPositionWeek] = useState(state.cursor.week)
+  const [positionDay, setPositionDay] = useState(state.cursor.day)
   const [viewDay, setViewDay] = useState(state.cursor.day)
   const [dayDialog, setDayDialog] = useState(null)
+  const [noteTarget, setNoteTarget] = useState(null)
 
   const week = getWeek(state)
-  const day = week?.days[viewDay] ?? week?.days[0] ?? null
+  const daysCount = Math.max(1, week?.days.length || 1)
+  const safeViewDay = clampedDay(viewDay, daysCount)
+  const day = week?.days[safeViewDay] ?? week?.days[0] ?? null
   const completedDays = getCompletedDays(state)
-  const completedCount = completedDays.size
   const parts = titleParts(day?.title ?? 'Entrenamiento')
   const lastSession = state.history[0]
   const hasExercises = Boolean(day?.exercises.length)
   const isTraining = Boolean(state.session)
-  const viewingOther = viewDay !== state.cursor.day
+  const viewingOther = safeViewDay !== state.cursor.day
+  const renewalPending = shouldRenewRoutine(state)
+
+  const clearedAt =
+    Number(state.weekClears?.[`${state.cursor.month}-${state.cursor.week}`]) || 0
+  const viewedHistory = state.history.find(
+    (entry) =>
+      entry.month === state.cursor.month &&
+      entry.week === state.cursor.week &&
+      entry.day === safeViewDay &&
+      Number(entry.endedAt) > clearedAt,
+  )
+  const viewedSession =
+    state.session?.week === state.cursor.week &&
+    state.session?.day === safeViewDay
+      ? state.session
+      : null
+  const viewedStats = viewedSession
+    ? sessionStats(viewedSession)
+    : {
+        done: viewedHistory?.done ?? 0,
+        total: viewedHistory?.total ?? day?.exercises.length ?? 0,
+      }
+  const progressPct = viewedStats.total
+    ? Math.round((viewedStats.done / viewedStats.total) * 100)
+    : 0
 
   useEffect(() => {
     setViewDay(state.cursor.day)
@@ -42,7 +80,7 @@ export default function TodayScreen({ onStart }) {
   function requestDay(index) {
     if (isTraining) return
     if (!week?.days[index]) return
-    if (index === viewDay) return
+    if (index === safeViewDay) return
     if (index === state.cursor.day) {
       setViewDay(index)
       return
@@ -62,13 +100,46 @@ export default function TodayScreen({ onStart }) {
     const index = dayDialog.dayIndex
     setViewDay(index)
     setDayDialog(null)
-    setSelectorOpen(false)
     toast(`Viendo Día ${index + 1} · ${week.days[index]?.title ?? ''}`)
   }
 
   function returnToCurrent() {
     setViewDay(state.cursor.day)
     toast(`Volviste al Día ${state.cursor.day + 1}`)
+  }
+
+  function openPosition(dayIndex = state.cursor.day) {
+    if (isTraining) {
+      toast('Terminá o descartá la sesión para cambiar de semana o día.')
+      return
+    }
+    setPositionWeek(state.cursor.week)
+    setPositionDay(clampedDay(dayIndex, daysCount))
+    setPositionOpen(true)
+  }
+
+  function applyPosition() {
+    const day = clampedDay(positionDay, daysCount)
+    dispatch({
+      type: 'SET_PROGRESS_POSITION',
+      week: positionWeek,
+      day,
+    })
+    setViewDay(day)
+    setPositionOpen(false)
+    toast(`Ahora vas por Semana ${positionWeek + 1} · Día ${day + 1}`)
+  }
+
+  function saveExerciseNote(note) {
+    if (!noteTarget) return
+    dispatch({
+      type: 'SET_EXERCISE_NOTE',
+      dayIndex: noteTarget.dayIndex,
+      exerciseIndex: noteTarget.exerciseIndex,
+      note,
+    })
+    setNoteTarget(null)
+    toast(note ? 'Nota guardada' : 'Nota eliminada')
   }
 
   const dialogCopy =
@@ -91,7 +162,11 @@ export default function TodayScreen({ onStart }) {
     )
 
   return (
-    <div className="today">
+    <div
+      className={`today${renewalPending ? ' has-renewal' : ''}${
+        isTraining ? ' has-session-note' : ''
+      }`}
+    >
       <section className="hero" aria-labelledby="today-title">
         <div className="hero__grain" aria-hidden="true" />
         <div className="hero__top">
@@ -100,15 +175,38 @@ export default function TodayScreen({ onStart }) {
           </span>
           <PlateRing
             completedDays={[...completedDays]}
-            total={3}
+            total={week?.days.length || 1}
             className="hero__ring"
           />
+        </div>
+
+        <div className="position-head">
+          <span className="position-head__month">MES {state.cursor.month}</span>
+          <button
+            type="button"
+            className="week-switch"
+            onClick={() => openPosition()}
+            aria-label={`Cambiar semana. Semana actual ${state.cursor.week + 1} de ${state.plan.weeks.length}`}
+          >
+            <span className="week-switch__text">
+              SEMANA {state.cursor.week + 1}
+              <small> / {state.plan.weeks.length}</small>
+            </span>
+            <span className="week-bars" aria-hidden="true">
+              {state.plan.weeks.map((item, index) => (
+                <span
+                  key={item.id}
+                  className={index <= state.cursor.week ? 'is-active' : ''}
+                />
+              ))}
+            </span>
+          </button>
         </div>
 
         {viewingOther && (
           <button type="button" className="viewing-pill" onClick={returnToCurrent}>
             <CornerUpLeft size={15} aria-hidden="true" />
-            <span>Viendo Día {viewDay + 1}</span>
+            <span>Viendo Día {safeViewDay + 1}</span>
             <span className="viewing-pill__dot" aria-hidden="true">
               ·
             </span>
@@ -127,26 +225,36 @@ export default function TodayScreen({ onStart }) {
           </span>
         </h1>
 
-        <div className="scoreboard" aria-label="Posición en el plan">
-          <div className="scoreboard__cell">
-            <span className="scoreboard__label">Mes</span>
-            <strong>{state.cursor.month}</strong>
-          </div>
-          <div className="scoreboard__cell">
-            <span className="scoreboard__label">Semana</span>
-            <strong>
-              {state.cursor.week + 1}
-              <small> / {state.plan.weeks.length}</small>
-            </strong>
-          </div>
-          <div className="scoreboard__cell">
-            <span className="scoreboard__label">Día</span>
-            <strong>
-              {state.cursor.day + 1}
-              <small> / 3</small>
-            </strong>
-          </div>
-        </div>
+        <button
+          type="button"
+          className={`day-focus${viewingOther ? ' is-viewing' : ''}`}
+          onClick={() => openPosition(safeViewDay)}
+          aria-label={`Cambiar día activo. Día ${safeViewDay + 1} de ${daysCount}`}
+        >
+          <span className="day-focus__top">
+            <span className="day-focus__label">
+              {viewingOther ? 'DÍA EN VISTA' : 'DÍA ACTUAL'}
+            </span>
+            <span className="day-focus__edit">Cambiar</span>
+          </span>
+          <span className="day-focus__main">
+            <span className="day-focus__value">
+              DÍA {safeViewDay + 1}
+              <small> / {daysCount}</small>
+            </span>
+            <span className="day-focus__name">
+              {day?.title ?? 'Entrenamiento'}
+            </span>
+          </span>
+          <span className="day-focus__progress">
+            <span className="day-focus__bar" aria-hidden="true">
+              <span style={{ width: `${progressPct}%` }} />
+            </span>
+            <span className="day-focus__count">
+              {viewedStats.done}/{viewedStats.total} ejercicios
+            </span>
+          </span>
+        </button>
 
         <div className="day-pips" role="group" aria-label="Días de la semana">
           {week.days.map((weekDay, index) => {
@@ -179,15 +287,13 @@ export default function TodayScreen({ onStart }) {
           })}
         </div>
 
-        <button
-          type="button"
-          className="hero__change"
-          onClick={() => setSelectorOpen(true)}
-        >
+        <button type="button" className="hero__change" onClick={() => openPosition()}>
           <CalendarDays size={17} aria-hidden="true" />
-          Cambiar día
+          Cambiar semana y día
         </button>
       </section>
+
+      <RoutineRenewalCard onOpenRoutine={onOpenRoutine} />
 
       <div className="today__meta">
         {lastSession ? (
@@ -231,6 +337,39 @@ export default function TodayScreen({ onStart }) {
                       <span className="preview__meta">
                         {exercise.sets} × {exercise.reps}
                       </span>
+                      {exercise.note ? (
+                        <button
+                          type="button"
+                          className="preview__note has-note"
+                          onClick={() =>
+                            setNoteTarget({
+                              dayIndex: safeViewDay,
+                              exerciseIndex: index,
+                              exercise,
+                            })
+                          }
+                          aria-label={`Editar nota de ${exercise.name}`}
+                        >
+                          <StickyNote size={11} aria-hidden="true" />
+                          <span>{exercise.note}</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="preview__note preview__note--empty"
+                          onClick={() =>
+                            setNoteTarget({
+                              dayIndex: safeViewDay,
+                              exerciseIndex: index,
+                              exercise,
+                            })
+                          }
+                          aria-label={`Agregar nota a ${exercise.name}`}
+                        >
+                          <StickyNote size={11} aria-hidden="true" />
+                          Agregar nota
+                        </button>
+                      )}
                     </div>
                     <span className="preview__weight">
                       {weightValue.number}
@@ -248,6 +387,25 @@ export default function TodayScreen({ onStart }) {
         )}
       </section>
 
+      {isTraining && (
+        <section className="session-note" aria-label="Nota del día">
+          <label className="field">
+            <span className="field__label">
+              Nota del día / sensaciones (opcional)
+            </span>
+            <textarea
+              value={state.session.note ?? ''}
+              onChange={(event) =>
+                dispatch({ type: 'SET_SESSION_NOTE', note: event.target.value })
+              }
+              maxLength={240}
+              rows={2}
+              placeholder="Ej. Buena energía, el hombro molestó un poco en press."
+            />
+          </label>
+        </section>
+      )}
+
       <div className="cta-dock">
         {isTraining && (
           <p className="cta-dock__session">
@@ -259,7 +417,7 @@ export default function TodayScreen({ onStart }) {
         <button
           type="button"
           className="btn btn--primary btn--block btn--cta"
-          onClick={() => onStart(isTraining ? undefined : viewDay)}
+          onClick={() => onStart(isTraining ? undefined : safeViewDay)}
           disabled={!hasExercises && !isTraining}
         >
           <Play size={21} fill="currentColor" aria-hidden="true" />
@@ -268,18 +426,18 @@ export default function TodayScreen({ onStart }) {
       </div>
 
       <Sheet
-        open={selectorOpen}
-        onClose={() => setSelectorOpen(false)}
-        title="Cambiar de día"
-        subtitle={`Mes ${state.cursor.month} · Semana ${state.cursor.week + 1}`}
+        open={positionOpen}
+        onClose={() => setPositionOpen(false)}
+        title="Cambiar semana y día"
+        subtitle={`Mes ${state.cursor.month} · Semana ${state.cursor.week + 1} de ${state.plan.weeks.length}`}
         tone="light"
         size="auto"
       >
         {isTraining && (
           <div className="notice notice--dark">
             <p>
-              Tenés una sesión en curso. Para cambiar de día, primero terminala o
-              descartala.
+              Tenés una sesión en curso. Para cambiar de semana o día, primero
+              terminala o descartala.
             </p>
             <button type="button" className="text-button" onClick={() => onStart()}>
               Volver al entrenamiento
@@ -287,34 +445,33 @@ export default function TodayScreen({ onStart }) {
           </div>
         )}
 
-        <div className="selector-days">
-          {week.days.map((selectorDay, index) => {
-            const current = index === state.cursor.day
-            const done = completedDays.has(index)
-            return (
-              <button
-                key={selectorDay.id}
-                type="button"
-                className={`selector-day${current ? ' is-current' : ''}${
-                  done ? ' is-done' : ''
-                }`}
-                onClick={() => {
-                  setSelectorOpen(false)
-                  requestDay(index)
-                }}
-                disabled={isTraining}
-              >
-                <span className="selector-day__num">
-                  Día {index + 1}
-                  {current ? ' · Hoy toca' : done ? ' · Completado' : ''}
-                </span>
-                <span className="selector-day__title">{selectorDay.title}</span>
-                <span className="selector-day__meta">
-                  {selectorDay.exercises.length} ejercicios
-                </span>
-              </button>
-            )
-          })}
+        <ProgressPicker
+          week={positionWeek}
+          day={clampedDay(positionDay, daysCount)}
+          daysCount={daysCount}
+          onWeekChange={setPositionWeek}
+          onDayChange={setPositionDay}
+          title="Tu posición actual"
+          hint="Usá esta posición para entrenar y avanzar en la rutina."
+        />
+
+        <div className="dialog-actions">
+          <button
+            type="button"
+            className="btn btn--ghost"
+            onClick={() => setPositionOpen(false)}
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            className="btn btn--primary"
+            onClick={applyPosition}
+            disabled={isTraining}
+          >
+            Ir a Semana {positionWeek + 1} · Día{' '}
+            {clampedDay(positionDay, daysCount) + 1}
+          </button>
         </div>
       </Sheet>
 
@@ -349,6 +506,14 @@ export default function TodayScreen({ onStart }) {
           </button>
         </div>
       </Sheet>
+
+      <ExerciseNoteSheet
+        open={Boolean(noteTarget)}
+        exerciseName={noteTarget?.exercise?.name ?? ''}
+        note={noteTarget?.exercise?.note ?? ''}
+        onSave={saveExerciseNote}
+        onClose={() => setNoteTarget(null)}
+      />
     </div>
   )
 }

@@ -1,7 +1,7 @@
 import { clamp, isFiniteNumber, roundTo, slugify, titleParts, uid } from './utils.js'
 
 const MAX_WEEKS = 4
-const MAX_DAYS = 3
+export const MAX_DAYS = 6
 
 function fail(message) {
   throw new Error(message)
@@ -83,6 +83,30 @@ function normalizePlan(raw) {
   return { weeks }
 }
 
+function normalizeWeekClears(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {}
+  const clears = {}
+
+  Object.entries(raw).forEach(([key, value]) => {
+    const cleanKey = text(key, 40)
+    const timestamp = Number(value)
+    if (cleanKey && Number.isFinite(timestamp) && timestamp > 0) {
+      clears[cleanKey] = timestamp
+    }
+  })
+
+  return clears
+}
+
+function normalizeStartedAt(value, fallback) {
+  const timestamp =
+    typeof value === 'number' ? value : Date.parse(String(value ?? ''))
+  if (Number.isFinite(timestamp) && timestamp > 0) {
+    return new Date(timestamp).toISOString()
+  }
+  return new Date(fallback).toISOString()
+}
+
 function normalizeWeights(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {}
   const weights = {}
@@ -120,6 +144,7 @@ function normalizeHistoryEntry(raw) {
     total,
     done,
     skipped,
+    note: text(raw.note, 240),
     exercises: Array.isArray(raw.exercises)
       ? raw.exercises.slice(0, 50).map((exercise) => ({
           key: text(exercise?.key, 80) || slugify(text(exercise?.name, 80)),
@@ -175,6 +200,7 @@ function normalizeSession(raw, plan) {
     activeId,
     returnId,
     status,
+    note: text(raw.note, 240),
     snapshot,
   }
 }
@@ -198,6 +224,9 @@ export function normalizeState(input, { allowSession = true } = {}) {
     : []
 
   const metaRaw = source.meta && typeof source.meta === 'object' ? source.meta : {}
+  const createdAt = Number.isFinite(Number(metaRaw.createdAt))
+    ? Number(metaRaw.createdAt)
+    : now
 
   return {
     version: 1,
@@ -206,12 +235,13 @@ export function normalizeState(input, { allowSession = true } = {}) {
     cursor,
     session: allowSession ? normalizeSession(source.session, plan) : null,
     history,
+    routineStartedAt: normalizeStartedAt(source.routineStartedAt, createdAt),
+    weekClears: normalizeWeekClears(source.weekClears),
     meta: {
-      createdAt: Number.isFinite(Number(metaRaw.createdAt)) ? Number(metaRaw.createdAt) : now,
+      createdAt,
       lastExportedAt: Number.isFinite(Number(metaRaw.lastExportedAt))
         ? Number(metaRaw.lastExportedAt)
         : null,
-      seedVersion: Math.max(0, Math.round(number(metaRaw.seedVersion, 0, 0, 999))),
     },
   }
 }

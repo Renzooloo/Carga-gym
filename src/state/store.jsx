@@ -8,10 +8,9 @@ import {
   useRef,
   useState,
 } from 'react'
-import { createSeedPlan, SEED_VERSION } from '../data/seed.js'
 import { clamp, roundTo, slugify, titleParts, uid } from '../lib/utils.js'
 import { loadState, saveState } from '../lib/storage.js'
-import { normalizeState } from '../lib/schema.js'
+import { MAX_DAYS, normalizeState } from '../lib/schema.js'
 import {
   fetchUserData,
   isSupabaseConfigured,
@@ -51,6 +50,8 @@ export function createEmptyPlan() {
   }
 }
 
+export const ROUTINE_RENEWAL_DAYS = 30
+
 export function createInitialState() {
   return {
     version: 1,
@@ -59,10 +60,11 @@ export function createInitialState() {
     cursor: { month: 1, week: 0, day: 0 },
     session: null,
     history: [],
+    routineStartedAt: new Date().toISOString(),
+    weekClears: {},
     meta: {
       createdAt: Date.now(),
       lastExportedAt: null,
-      seedVersion: SEED_VERSION,
     },
   }
 }
@@ -74,6 +76,43 @@ export function hasRoutine(state) {
   )
 }
 
+export function hasRoutineDays(state) {
+  return Boolean(state?.plan?.weeks?.[0]?.days?.length)
+}
+
+// Diferencia en días corridos de calendario (no en sesiones completadas).
+export function getRoutineCalendarDays(startedAt, now = Date.now()) {
+  const start = new Date(startedAt)
+  if (Number.isNaN(start.getTime())) return 0
+
+  const today = new Date(now)
+  const startDay = Date.UTC(
+    start.getFullYear(),
+    start.getMonth(),
+    start.getDate(),
+  )
+  const todayDay = Date.UTC(
+    today.getFullYear(),
+    today.getMonth(),
+    today.getDate(),
+  )
+
+  return Math.max(0, Math.floor((todayDay - startDay) / 86400000))
+}
+
+export function shouldRenewRoutine(state, now = Date.now()) {
+  if (!hasRoutineDays(state) || !state?.routineStartedAt) return false
+  return getRoutineCalendarDays(state.routineStartedAt, now) >= ROUTINE_RENEWAL_DAYS
+}
+
+// La rutina se considera iniciada antes si el usuario arranca en una semana
+// avanzada, para que el aviso de 30 días coincida con su progreso real.
+export function routineStartedAtForWeek(weekIndex, now = Date.now()) {
+  const date = new Date(now)
+  date.setDate(date.getDate() - Math.max(0, Math.round(Number(weekIndex) || 0)) * 7)
+  return date.toISOString()
+}
+
 export function getWeek(state, weekIndex = state.cursor.week) {
   return state.plan.weeks[weekIndex] ?? state.plan.weeks[0]
 }
@@ -83,11 +122,18 @@ export function getCursorDay(state) {
 }
 
 // Días realmente completados dentro de la semana del cursor. Se apoya en el
-// historial para que el estado sobreviva a recargas y a la migración del seed.
+// historial para que el estado sobreviva a recargas y a limpiezas de semana.
 export function getCompletedDays(state, weekIndex = state.cursor.week) {
   const completed = new Set()
+  const clearedAt =
+    Number(state.weekClears?.[`${state.cursor.month}-${weekIndex}`]) || 0
+
   state.history.forEach((entry) => {
-    if (entry.month === state.cursor.month && entry.week === weekIndex) {
+    if (
+      entry.month === state.cursor.month &&
+      entry.week === weekIndex &&
+      Number(entry.endedAt) > clearedAt
+    ) {
       completed.add(entry.day)
     }
   })
@@ -152,8 +198,8 @@ export function advanceCursor(cursor, weeksCount = 4, daysCount = 3) {
   return { month: cursor.month + 1, week: 0, day: 0 }
 }
 
-// El avance se calcula con los días realmente completados de la semana: si los
-// tres están hechos, recién ahí cambia la semana; si falta alguno, el cursor
+// El avance se calcula con los días realmente completados de la semana: si
+// todos están hechos, recién ahí cambia la semana; si falta alguno, el cursor
 // vuelve a ese día pendiente. Repetir un día anterior nunca hace retroceder.
 export function getNextCursor(state) {
   const { session } = state
@@ -214,6 +260,7 @@ export function buildSessionSummary(state) {
     nextDayNumber: nextCursor.day + 1,
     nextWeekNumber: nextCursor.week + 1,
     exerciseCount: session.snapshot.exercises.length,
+    note: String(session.note ?? '').trim().slice(0, 240),
   }
 }
 
@@ -242,7 +289,7 @@ function replicateCanonicalDays(plan) {
 
 export function buildPlanFromRoutine(days) {
   const canonicalDays = (Array.isArray(days) ? days : [])
-    .slice(0, 3)
+    .slice(0, MAX_DAYS)
     .filter((day) => day && (day.title || day.name))
     .map((day, dayIndex) => {
       const title = String(day.title ?? day.name ?? `Día ${dayIndex + 1}`)
@@ -260,7 +307,9 @@ export function buildPlanFromRoutine(days) {
               id: `semana-1-dia-${dayIndex + 1}-ej-${exerciseIndex + 1}`,
               key: String(exercise.key ?? '').trim() || slugify(name),
               name,
-              sets: Math.round(clamp(Number(exercise.sets) || 1, 1, 20)),
+              sets: Math.round(
+                clamp(Number(exercise.sets ?? exercise.series) || 1, 1, 20),
+              ),
               reps: String(exercise.reps ?? '10').trim().slice(0, 24) || '10',
               baseWeight: roundTo(
                 clamp(Number(exercise.baseWeight ?? exercise.weight ?? exercise.peso) || 0, 0, 500),
@@ -300,8 +349,8 @@ function updateDay(state, weekId, dayId, updater) {
     ),
   }
 
-  // La rutina se edita una sola vez: el Día 1, 2 o 3 canónico se replica en
-  // las cuatro semanas para que cualquier avance use siempre el mismo plan.
+  // La rutina se edita una sola vez: los días canónicos se replican en las
+  // cuatro semanas para que cualquier avance use siempre el mismo plan.
   if (weekIndex === 0) plan = replicateCanonicalDays(plan)
 
   return { ...state, plan }
@@ -433,6 +482,78 @@ function reducer(state, action) {
       }))
     }
 
+    case 'ADD_DAY': {
+      if (state.session) return state
+      const canonical = state.plan.weeks[0]
+      if (!canonical || canonical.days.length >= MAX_DAYS) return state
+
+      const dayIndex = canonical.days.length
+      const dayId = `semana-1-dia-${dayIndex + 1}`
+      const newDay = {
+        id: dayId,
+        title: `Día ${dayIndex + 1}`,
+        short: `Día ${dayIndex + 1}`,
+        exercises: [],
+      }
+      let plan = {
+        ...state.plan,
+        weeks: state.plan.weeks.map((week, index) =>
+          index === 0 ? { ...week, days: [...week.days, newDay] } : week,
+        ),
+      }
+      plan = replicateCanonicalDays(plan)
+      return { ...state, plan }
+    }
+
+    case 'DELETE_DAY': {
+      if (state.session) return state
+      const weekIndex = state.plan.weeks.findIndex(
+        (week) => week.id === action.weekId,
+      )
+      if (weekIndex < 0) return state
+
+      let plan = {
+        ...state.plan,
+        weeks: state.plan.weeks.map((week, index) =>
+          index !== weekIndex
+            ? week
+            : {
+                ...week,
+                days: week.days.filter((day) => day.id !== action.dayId),
+              },
+        ),
+      }
+
+      if (weekIndex === 0) plan = replicateCanonicalDays(plan)
+
+      const daysCount = plan.weeks[state.cursor.week]?.days.length ?? 0
+      return {
+        ...state,
+        plan,
+        cursor: {
+          ...state.cursor,
+          day: Math.max(0, Math.min(state.cursor.day, daysCount - 1)),
+        },
+      }
+    }
+
+    case 'CLEAR_WEEK': {
+      if (state.session) return state
+      return {
+        ...state,
+        weekClears: {
+          ...state.weekClears,
+          [`${state.cursor.month}-${state.cursor.week}`]: Date.now(),
+        },
+        cursor: { ...state.cursor, day: 0 },
+      }
+    }
+
+    case 'RENEW_ROUTINE': {
+      const at = Number(action.at) || Date.now()
+      return { ...state, routineStartedAt: new Date(at).toISOString() }
+    }
+
     case 'ADD_EXERCISE': {
       if (state.session) return state
       const exercise = {
@@ -457,6 +578,53 @@ function reducer(state, action) {
           [exercise.key]: exercise.baseWeight,
         },
       }
+    }
+
+    case 'SET_EXERCISE_NOTE': {
+      const dayIndex = Math.round(Number(action.dayIndex))
+      const exerciseIndex = Math.round(Number(action.exerciseIndex))
+      const note = String(action.note ?? '').trim().slice(0, 160)
+      const canonicalDay = state.plan.weeks[0]?.days?.[dayIndex]
+      if (!canonicalDay?.exercises?.[exerciseIndex]) return state
+
+      let plan = {
+        ...state.plan,
+        weeks: state.plan.weeks.map((week, weekIndex) =>
+          weekIndex !== 0
+            ? week
+            : {
+                ...week,
+                days: week.days.map((day, index) =>
+                  index !== dayIndex
+                    ? day
+                    : {
+                        ...day,
+                        exercises: day.exercises.map((exercise, position) =>
+                          position !== exerciseIndex
+                            ? exercise
+                            : { ...exercise, note },
+                        ),
+                      },
+                ),
+              },
+        ),
+      }
+      plan = replicateCanonicalDays(plan)
+
+      const session =
+        state.session && state.session.day === dayIndex
+          ? {
+              ...state.session,
+              snapshot: {
+                ...state.session.snapshot,
+                exercises: state.session.snapshot.exercises.map((exercise, index) =>
+                  index !== exerciseIndex ? exercise : { ...exercise, note },
+                ),
+              },
+            }
+          : state.session
+
+      return { ...state, plan, session }
     }
 
     case 'UPDATE_EXERCISE': {
@@ -517,6 +685,36 @@ function reducer(state, action) {
       return { ...state, cursor: { ...state.cursor, week, day } }
     }
 
+    case 'SET_PROGRESS_POSITION': {
+      if (state.session) return state
+      const week = Math.round(
+        clamp(Number(action.week), 0, state.plan.weeks.length - 1),
+      )
+      const daysCount = Math.max(1, state.plan.weeks[week]?.days.length ?? 1)
+      const day = Math.round(clamp(Number(action.day), 0, daysCount - 1))
+      const weekChanged = week !== state.cursor.week
+      const at = Number(action.at) || Date.now()
+
+      return {
+        ...state,
+        cursor: { ...state.cursor, week, day },
+        routineStartedAt: weekChanged
+          ? routineStartedAtForWeek(week, at)
+          : state.routineStartedAt,
+      }
+    }
+
+    case 'SET_SESSION_NOTE': {
+      if (!state.session) return state
+      return {
+        ...state,
+        session: {
+          ...state.session,
+          note: String(action.note ?? '').slice(0, 240),
+        },
+      }
+    }
+
     case 'FINISH_SESSION': {
       if (!state.session) return state
       const { session } = state
@@ -536,6 +734,7 @@ function reducer(state, action) {
         total: stats.total,
         done: stats.done,
         skipped: stats.skipped,
+        note: String(session.note ?? '').trim().slice(0, 240),
         exercises: session.snapshot.exercises.map((exercise) => ({
           key: exercise.key || slugify(exercise.name),
           name: exercise.name,
@@ -566,24 +765,24 @@ function reducer(state, action) {
         })
       })
 
+      const week = Math.round(
+        clamp(Number(action.weekIndex) || 0, 0, plan.weeks.length - 1),
+      )
+      const daysCount = Math.max(1, plan.weeks[week]?.days.length ?? 1)
+      const day = Math.round(
+        clamp(Number(action.dayIndex) || 0, 0, daysCount - 1),
+      )
+
       return {
         ...state,
         plan,
         weights,
-        cursor: { month: 1, week: 0, day: 0 },
+        cursor: { month: 1, week, day },
         session: null,
+        routineStartedAt: routineStartedAtForWeek(week),
+        weekClears: {},
       }
     }
-
-    case 'RESET_PLAN':
-      return {
-        ...state,
-        plan: createSeedPlan(),
-        weights: {},
-        cursor: { month: 1, week: 0, day: 0 },
-        session: null,
-        meta: { ...state.meta, seedVersion: SEED_VERSION },
-      }
 
     case 'REPLACE_STATE':
       return action.state
@@ -605,21 +804,264 @@ export function StoreProvider({ children }) {
   const [storageError, setStorageError] = useState(initial.error)
   const [startupNotice, setStartupNotice] = useState(
     initial.recovered
-      ? 'No pudimos leer los datos guardados. Recuperamos una rutina de ejemplo y dejamos una copia del archivo dañado.'
+      ? 'No pudimos leer los datos guardados. Arrancamos con un plan vacío y dejamos una copia del archivo dañado.'
       : null,
   )
+  const [session, setSession] = useState(null)
+  const [authLoading, setAuthLoading] = useState(isSupabaseConfigured)
+  const [authError, setAuthError] = useState(null)
+  const [guest, setGuest] = useState(readGuestMode)
+  const [syncStatus, setSyncStatus] = useState('local')
+  const [lastSyncedAt, setLastSyncedAt] = useState(null)
+
   const stateRef = useRef(state)
   stateRef.current = state
+  const sessionRef = useRef(session)
+  sessionRef.current = session
+  const reconciledRef = useRef(null)
+  const skipSyncRef = useRef(false)
+  const syncTimerRef = useRef(null)
+  const mountedRef = useRef(true)
+
+  useEffect(() => {
+    mountedRef.current = true
+    if (!supabase) {
+      setAuthLoading(false)
+      return undefined
+    }
+
+    let active = true
+    supabase.auth
+      .getSession()
+      .then(({ data }) => {
+        if (!active) return
+        setSession(data.session ?? null)
+        setAuthLoading(false)
+      })
+      .catch(() => {
+        if (!active) return
+        setAuthLoading(false)
+      })
+
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      if (!active) return
+      setSession(nextSession ?? null)
+      setAuthLoading(false)
+    })
+
+    return () => {
+      active = false
+      mountedRef.current = false
+      listener.subscription.unsubscribe()
+    }
+  }, [])
 
   useEffect(() => {
     const result = saveState(state)
     if (!result.ok) setStorageError(result.error)
   }, [state])
 
+  // Al iniciar sesión: si ya había datos locales, se suben tal cual. Si no,
+  // se intenta recuperar la nube. Usuario nuevo = plan vacío + onboarding.
+  useEffect(() => {
+    const user = session?.user
+    if (!user || reconciledRef.current === user.id) return undefined
+
+    reconciledRef.current = user.id
+    let cancelled = false
+
+    async function reconcile() {
+      setAuthError(null)
+
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        setSyncStatus('offline')
+        return
+      }
+
+      setSyncStatus('syncing')
+      try {
+        const remote = await fetchUserData(user.id)
+        if (cancelled) return
+
+        if (hasRoutine(stateRef.current)) {
+          await uploadUserData(user.id, stateRef.current)
+          if (cancelled) return
+          setSyncStatus('synced')
+          setLastSyncedAt(Date.now())
+          return
+        }
+
+        if (remote?.payload) {
+          const restored = normalizeState(remote.payload, { allowSession: true })
+          skipSyncRef.current = true
+          dispatch({ type: 'REPLACE_STATE', state: restored })
+          setSyncStatus('synced')
+          setLastSyncedAt(Date.parse(remote.updated_at) || Date.now())
+          return
+        }
+
+        setSyncStatus('local')
+      } catch (error) {
+        if (cancelled) return
+        reconciledRef.current = null
+        setSyncStatus('error')
+        setAuthError(
+          error instanceof Error
+            ? error.message
+            : 'No pudimos conectar con la nube.',
+        )
+      }
+    }
+
+    reconcile()
+    return () => {
+      cancelled = true
+    }
+  }, [session?.user?.id])
+
+  // Cada cambio se guarda primero en localStorage y, con sesión e internet,
+  // se sincroniza en segundo plano (con un pequeño debounce).
+  useEffect(() => {
+    if (skipSyncRef.current) {
+      skipSyncRef.current = false
+      return undefined
+    }
+
+    const user = sessionRef.current?.user
+    if (!user) {
+      setSyncStatus('local')
+      return undefined
+    }
+
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      setSyncStatus('offline')
+      return undefined
+    }
+
+    setSyncStatus('syncing')
+    if (syncTimerRef.current) window.clearTimeout(syncTimerRef.current)
+    syncTimerRef.current = window.setTimeout(async () => {
+      try {
+        await uploadUserData(user.id, stateRef.current)
+        if (!mountedRef.current) return
+        setSyncStatus('synced')
+        setLastSyncedAt(Date.now())
+      } catch (error) {
+        if (!mountedRef.current) return
+        setSyncStatus('error')
+        setAuthError(
+          error instanceof Error ? error.message : 'No pudimos sincronizar.',
+        )
+      }
+    }, 1400)
+
+    return () => {
+      if (syncTimerRef.current) window.clearTimeout(syncTimerRef.current)
+    }
+  }, [state])
+
+  useEffect(() => {
+    function handleOnline() {
+      if (!sessionRef.current?.user) return
+      setSyncStatus('syncing')
+    }
+    function handleOffline() {
+      setSyncStatus('offline')
+    }
+
+    window.addEventListener('online', handleOnline)
+    window.addEventListener('offline', handleOffline)
+    return () => {
+      window.removeEventListener('online', handleOnline)
+      window.removeEventListener('offline', handleOffline)
+    }
+  }, [])
+
   useEffect(() => {
     const flush = () => saveState(stateRef.current)
     window.addEventListener('pagehide', flush)
     return () => window.removeEventListener('pagehide', flush)
+  }, [])
+
+  const continueAsGuest = useCallback(() => {
+    writeGuestMode(true)
+    setGuest(true)
+    setAuthError(null)
+  }, [])
+
+  const handleGoogleSignIn = useCallback(async () => {
+    setAuthError(null)
+    if (!isSupabaseConfigured) {
+      const message =
+        'Supabase no está configurado. Agregá VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY, o continuá sin cuenta.'
+      setAuthError(message)
+      return { ok: false, error: message }
+    }
+
+    try {
+      writeGuestMode(false)
+      setGuest(false)
+      await signInWithGoogle()
+      return { ok: true }
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : 'No pudimos abrir Google.'
+      setAuthError(message)
+      return { ok: false, error: message }
+    }
+  }, [])
+
+  const handleSignOut = useCallback(async () => {
+    try {
+      await signOut()
+    } catch (error) {
+      setAuthError(
+        error instanceof Error ? error.message : 'No pudimos cerrar la sesión.',
+      )
+    }
+    reconciledRef.current = null
+    writeGuestMode(false)
+    setGuest(false)
+    setSession(null)
+    setSyncStatus('local')
+  }, [])
+
+  const syncNow = useCallback(async () => {
+    const user = sessionRef.current?.user
+    if (!user) {
+      return { ok: false, error: 'Iniciá sesión para sincronizar.' }
+    }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      setSyncStatus('offline')
+      return { ok: false, error: 'Sin conexión. Probá cuando vuelva internet.' }
+    }
+
+    setSyncStatus('syncing')
+    try {
+      if (!hasRoutine(stateRef.current)) {
+        const remote = await fetchUserData(user.id)
+        if (remote?.payload) {
+          const restored = normalizeState(remote.payload, { allowSession: true })
+          skipSyncRef.current = true
+          dispatch({ type: 'REPLACE_STATE', state: restored })
+          setSyncStatus('synced')
+          setLastSyncedAt(Date.now())
+          return { ok: true, restored: true }
+        }
+      }
+
+      await uploadUserData(user.id, stateRef.current)
+      setSyncStatus('synced')
+      setLastSyncedAt(Date.now())
+      setAuthError(null)
+      return { ok: true }
+    } catch (error) {
+      setSyncStatus('error')
+      const message =
+        error instanceof Error ? error.message : 'No pudimos sincronizar.'
+      setAuthError(message)
+      return { ok: false, error: message }
+    }
   }, [])
 
   const value = useMemo(
@@ -629,8 +1071,35 @@ export function StoreProvider({ children }) {
       storageError,
       startupNotice,
       dismissStartupNotice: () => setStartupNotice(null),
+      session,
+      user: session?.user ?? null,
+      authLoading,
+      authError,
+      guest,
+      syncStatus,
+      lastSyncedAt,
+      isSupabaseConfigured,
+      continueAsGuest,
+      signInWithGoogle: handleGoogleSignIn,
+      signOut: handleSignOut,
+      syncNow,
+      dismissAuthError: () => setAuthError(null),
     }),
-    [state, storageError, startupNotice],
+    [
+      state,
+      storageError,
+      startupNotice,
+      session,
+      authLoading,
+      authError,
+      guest,
+      syncStatus,
+      lastSyncedAt,
+      continueAsGuest,
+      handleGoogleSignIn,
+      handleSignOut,
+      syncNow,
+    ],
   )
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>

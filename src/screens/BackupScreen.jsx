@@ -2,14 +2,22 @@ import { useRef, useState } from 'react'
 import {
   CheckCircle2,
   CircleAlert,
+  Cloud,
+  CloudOff,
   Download,
+  Dumbbell,
   FileJson,
   HardDrive,
+  LogIn,
+  LogOut,
+  RefreshCw,
   Share,
   ShieldCheck,
   Smartphone,
   Upload,
+  UserRound,
 } from 'lucide-react'
+import OnboardingRoutineScreen from '../components/OnboardingRoutineScreen.jsx'
 import Sheet from '../components/Sheet.jsx'
 import { useToast } from '../components/Toast.jsx'
 import { downloadBackup, readFileAsText } from '../lib/backup.js'
@@ -23,13 +31,70 @@ import {
 import { useStore } from '../state/store.jsx'
 
 export default function BackupScreen({ install }) {
-  const { state, dispatch } = useStore()
+  const {
+    state,
+    dispatch,
+    user,
+    guest,
+    syncStatus,
+    lastSyncedAt,
+    authError,
+    signInWithGoogle,
+    signOut,
+    syncNow,
+  } = useStore()
   const { toast } = useToast()
   const fileRef = useRef(null)
   const [importError, setImportError] = useState('')
   const [pendingImport, setPendingImport] = useState(null)
+  const [routineOpen, setRoutineOpen] = useState(false)
+  const [authBusy, setAuthBusy] = useState(false)
+  const [syncing, setSyncing] = useState(false)
   const summary = summarizeState(state)
   const sessionActive = Boolean(state.session)
+
+  const syncLabel =
+    syncStatus === 'syncing'
+      ? 'Sincronizando…'
+      : syncStatus === 'synced'
+        ? lastSyncedAt
+          ? `Sincronizado ${formatRelative(lastSyncedAt)}`
+          : 'Sincronizado'
+        : syncStatus === 'offline'
+          ? 'Sin conexión · guardado local'
+          : syncStatus === 'error'
+            ? 'No se pudo sincronizar'
+            : guest || !user
+              ? 'Solo en este dispositivo'
+              : 'Guardado local'
+
+  async function handleGoogle() {
+    setAuthBusy(true)
+    const result = await signInWithGoogle()
+    setAuthBusy(false)
+    if (!result.ok) toast(result.error, { tone: 'error' })
+  }
+
+  async function handleSync() {
+    setSyncing(true)
+    const result = await syncNow()
+    setSyncing(false)
+    toast(
+      result.ok
+        ? result.restored
+          ? 'Recuperamos tu rutina desde la nube.'
+          : 'Todo sincronizado.'
+        : result.error,
+      result.ok ? undefined : { tone: 'error' },
+    )
+  }
+
+  async function handleSignOut() {
+    setAuthBusy(true)
+    await signOut()
+    setAuthBusy(false)
+    toast('Sesión cerrada. Tus datos siguen guardados en este dispositivo.')
+  }
 
   function handleExport() {
     try {
@@ -77,9 +142,99 @@ export default function BackupScreen({ install }) {
       <header className="screen-head">
         <div>
           <h1>Respaldo</h1>
-          <p>Tus datos viven solo en este navegador.</p>
+          <p>Tu cuenta y una copia de tus datos, siempre a mano.</p>
         </div>
       </header>
+
+      <section
+        className="backup-card backup-card--account"
+        aria-labelledby="account-title"
+      >
+        <div className="backup-card__head">
+          <span className="backup-card__icon">
+            <UserRound size={22} aria-hidden="true" />
+          </span>
+          <div>
+            <h2 id="account-title">Cuenta</h2>
+            <p>
+              Con una cuenta, tu rutina y tu historial se sincronizan entre
+              dispositivos.
+            </p>
+          </div>
+        </div>
+
+        <div className="account-status">
+          <span
+            className={`account-status__dot account-status__dot--${syncStatus}`}
+            aria-hidden="true"
+          />
+          <div>
+            <strong>
+              {user?.email ?? 'Sin cuenta (solo en este dispositivo)'}
+            </strong>
+            <span>{syncLabel}</span>
+          </div>
+          {user ? (
+            <Cloud size={19} aria-hidden="true" />
+          ) : (
+            <CloudOff size={19} aria-hidden="true" />
+          )}
+        </div>
+
+        {authError && (
+          <div className="inline-error" role="alert">
+            <CircleAlert size={18} aria-hidden="true" />
+            <p>{authError}</p>
+          </div>
+        )}
+
+        <div className="backup-card__actions">
+          {user ? (
+            <>
+              <button
+                type="button"
+                className="btn btn--ghost"
+                onClick={handleSync}
+                disabled={syncing || syncStatus === 'syncing'}
+              >
+                <RefreshCw
+                  size={18}
+                  aria-hidden="true"
+                  className={syncing ? 'is-spinning' : undefined}
+                />
+                {syncing ? 'Sincronizando…' : 'Sincronizar ahora'}
+              </button>
+              <button
+                type="button"
+                className="btn btn--ghost btn--danger-text"
+                onClick={handleSignOut}
+                disabled={authBusy}
+              >
+                <LogOut size={18} aria-hidden="true" />
+                Cerrar sesión
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              className="btn btn--yellow"
+              onClick={handleGoogle}
+              disabled={authBusy}
+            >
+              <LogIn size={18} aria-hidden="true" />
+              {authBusy ? 'Abriendo Google…' : 'Continuar con Google'}
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn btn--ghost"
+            onClick={() => setRoutineOpen(true)}
+          >
+            <Dumbbell size={18} aria-hidden="true" />
+            Importar nueva rutina
+          </button>
+        </div>
+      </section>
 
       <section className="backup-card backup-card--main" aria-labelledby="backup-title">
         <div className="backup-card__head">
@@ -274,6 +429,15 @@ export default function BackupScreen({ install }) {
           </>
         )}
       </Sheet>
+
+      {routineOpen && (
+        <div className="onboarding-overlay">
+          <OnboardingRoutineScreen
+            onClose={() => setRoutineOpen(false)}
+            onDone={() => setRoutineOpen(false)}
+          />
+        </div>
+      )}
     </div>
   )
 }

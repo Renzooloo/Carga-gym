@@ -45,6 +45,13 @@ export default function SummarySheet({ summary, onClose }) {
           vez.
         </p>
 
+        {summary.note && (
+          <div className="summary__day-note">
+            <span>Nota del día</span>
+            <p>{summary.note}</p>
+          </div>
+        )}
+
         {summary.nextTitle && (
           <div className="summary__next">
             <Flag size={18} aria-hidden="true" />

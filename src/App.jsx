@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react'
 import { RefreshCw, TriangleAlert, X } from 'lucide-react'
 import { useRegisterSW } from 'virtual:pwa-register/react'
+import Brand from './components/Brand.jsx'
 import { BottomNav, MobileHeader, Sidebar } from './components/Navigation.jsx'
+import OnboardingRoutineScreen from './components/OnboardingRoutineScreen.jsx'
 import SummarySheet from './components/SummarySheet.jsx'
 import { useToast } from './components/Toast.jsx'
+import WelcomeScreen from './components/WelcomeScreen.jsx'
 import BackupScreen from './screens/BackupScreen.jsx'
 import PlanScreen from './screens/PlanScreen.jsx'
 import ResumenScreen from './screens/ResumenScreen.jsx'
@@ -19,6 +22,9 @@ export default function App() {
     storageError,
     startupNotice,
     dismissStartupNotice,
+    user,
+    guest,
+    authLoading,
   } = useStore()
   const { toast } = useToast()
   const install = useInstallPrompt()
@@ -26,6 +32,7 @@ export default function App() {
   const [workoutOpen, setWorkoutOpen] = useState(false)
   const [summary, setSummary] = useState(null)
   const [updateDismissed, setUpdateDismissed] = useState(false)
+  const [routineOpen, setRoutineOpen] = useState(false)
 
   const {
     needRefresh: [needRefresh],
@@ -79,6 +86,33 @@ export default function App() {
     updateServiceWorker(true)
   }
 
+  if (authLoading) {
+    return (
+      <div className="boot-screen">
+        <Brand />
+        <span className="boot-screen__bar" aria-hidden="true" />
+        <p>Conectando tu cuenta…</p>
+      </div>
+    )
+  }
+
+  if (!user && !guest) {
+    return <WelcomeScreen />
+  }
+
+  const hasDays = (state.plan.weeks[0]?.days.length ?? 0) > 0
+
+  if (!hasDays) {
+    return (
+      <OnboardingRoutineScreen
+        onDone={(target) => {
+          setView(target === 'plan' ? 'plan' : 'today')
+          window.scrollTo({ top: 0, behavior: 'instant' })
+        }}
+      />
+    )
+  }
+
   return (
     <div className="shell">
       <a href="#main" className="skip-link">
@@ -110,10 +144,18 @@ export default function App() {
         )}
 
         <main id="main" className={`view view--${view}`}>
-          {view === 'today' && <TodayScreen onStart={handleStart} />}
+          {view === 'today' && (
+            <TodayScreen
+              onStart={handleStart}
+              onOpenRoutine={() => setRoutineOpen(true)}
+            />
+          )}
           {view === 'resumen' && <ResumenScreen />}
           {view === 'plan' && (
-            <PlanScreen onOpenSession={() => setWorkoutOpen(true)} />
+            <PlanScreen
+              onOpenSession={() => setWorkoutOpen(true)}
+              onOpenRoutine={() => setRoutineOpen(true)}
+            />
           )}
           {view === 'backup' && <BackupScreen install={install} />}
         </main>
@@ -137,6 +179,18 @@ export default function App() {
             setView('today')
           }}
         />
+      )}
+
+      {routineOpen && (
+        <div className="onboarding-overlay">
+          <OnboardingRoutineScreen
+            onClose={() => setRoutineOpen(false)}
+            onDone={(target) => {
+              setRoutineOpen(false)
+              changeView(target === 'plan' ? 'plan' : 'today')
+            }}
+          />
+        </div>
       )}
 
       {needRefresh && !updateDismissed && !workoutOpen && (

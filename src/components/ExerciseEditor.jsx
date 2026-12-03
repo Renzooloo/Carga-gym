@@ -10,6 +10,10 @@ import {
 import Sheet from './Sheet.jsx'
 import { useToast } from './Toast.jsx'
 import { getDayById, getEffectiveWeight, useStore } from '../state/store.jsx'
+import {
+  collectUserExercises,
+  searchExercises,
+} from '../data/exercisesCatalog.js'
 import { formatWeight } from '../lib/format.js'
 import { parseWeightInput } from '../lib/utils.js'
 
@@ -30,7 +34,8 @@ const BLOQUE_SUGGESTIONS = [
   'Bíceps',
   'Hombros',
   'Piernas',
-  'Core',
+  'Abdomen',
+  'Cardio',
 ]
 
 export default function ExerciseEditor({ open, weekId, dayId, onClose }) {
@@ -42,6 +47,7 @@ export default function ExerciseEditor({ open, weekId, dayId, onClose }) {
   const [editingId, setEditingId] = useState(null)
   const [errors, setErrors] = useState({})
   const [deleteId, setDeleteId] = useState(null)
+  const [suggestionsOpen, setSuggestionsOpen] = useState(false)
   const nameRef = useRef(null)
 
   const weekIndex = state.plan.weeks.findIndex((week) => week.id === weekId)
@@ -64,6 +70,10 @@ export default function ExerciseEditor({ open, weekId, dayId, onClose }) {
   }, [view])
 
   if (!day) return null
+
+  const suggestions = suggestionsOpen
+    ? searchExercises(form.name, collectUserExercises(state))
+    : []
 
   function commitTitle() {
     const clean = title.trim()
@@ -95,6 +105,7 @@ export default function ExerciseEditor({ open, weekId, dayId, onClose }) {
       setForm(EMPTY_FORM)
     }
     setErrors({})
+    setSuggestionsOpen(false)
     setView('form')
   }
 
@@ -102,6 +113,7 @@ export default function ExerciseEditor({ open, weekId, dayId, onClose }) {
     setView('list')
     setEditingId(null)
     setErrors({})
+    setSuggestionsOpen(false)
   }
 
   function saveForm(event) {
@@ -160,12 +172,23 @@ export default function ExerciseEditor({ open, weekId, dayId, onClose }) {
     setView('list')
     setEditingId(null)
     setErrors({})
+    setSuggestionsOpen(false)
   }
 
   function removeExercise(exercise) {
     dispatch({ type: 'DELETE_EXERCISE', weekId, dayId, exerciseId: exercise.id })
     setDeleteId(null)
     toast(`${exercise.name} eliminado`)
+  }
+
+  function chooseSuggestion(suggestion) {
+    setForm((current) => ({
+      ...current,
+      name: suggestion.name,
+      bloque: current.bloque.trim() ? current.bloque : suggestion.group || '',
+    }))
+    setSuggestionsOpen(false)
+    nameRef.current?.focus()
   }
 
   return (
@@ -183,7 +206,7 @@ export default function ExerciseEditor({ open, weekId, dayId, onClose }) {
       {view === 'list' ? (
         <div className="editor">
           <label className="field">
-            <span className="field__label">Grupos musculares del día</span>
+            <span className="field__label">Nombre del día</span>
             <input
               type="text"
               value={title}
@@ -192,6 +215,9 @@ export default function ExerciseEditor({ open, weekId, dayId, onClose }) {
               maxLength={60}
               placeholder="Ej. Pecho y Tríceps"
             />
+            <span className="field__hint">
+              Se muestra como título del día en Hoy y Plan.
+            </span>
           </label>
 
           <div className="editor__section-head">
@@ -331,17 +357,50 @@ export default function ExerciseEditor({ open, weekId, dayId, onClose }) {
             {editingId ? 'Editar ejercicio' : 'Nuevo ejercicio'}
           </h3>
 
-          <label className="field">
+          <label className="field field--combo">
             <span className="field__label">Nombre</span>
             <input
               ref={nameRef}
               type="text"
               value={form.name}
-              onChange={(event) => setForm({ ...form, name: event.target.value })}
+              onChange={(event) => {
+                setForm({ ...form, name: event.target.value })
+                setSuggestionsOpen(true)
+              }}
+              onFocus={() => setSuggestionsOpen(true)}
+              onBlur={() => {
+                window.setTimeout(() => setSuggestionsOpen(false), 120)
+              }}
               maxLength={80}
               placeholder="Ej. Press banca con barra"
               aria-invalid={Boolean(errors.name)}
+              autoComplete="off"
+              role="combobox"
+              aria-expanded={suggestions.length > 0}
+              aria-controls="exercise-suggestions"
             />
+            {suggestions.length > 0 && (
+              <ul
+                className="exercise-suggestions"
+                id="exercise-suggestions"
+                role="listbox"
+              >
+                {suggestions.map((suggestion) => (
+                  <li key={suggestion.name}>
+                    <button
+                      type="button"
+                      className="exercise-suggestion"
+                      role="option"
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => chooseSuggestion(suggestion)}
+                    >
+                      <span>{suggestion.name}</span>
+                      {suggestion.group && <small>{suggestion.group}</small>}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
             {errors.name && <span className="field__error">{errors.name}</span>}
           </label>
 
