@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   BookOpen,
   CheckCircle2,
@@ -32,7 +32,11 @@ import {
 } from '../lib/format.js'
 import { useStore } from '../state/store.jsx'
 
-export default function BackupScreen({ install, onCreateManual }) {
+export default function BackupScreen({
+  install,
+  onCreateManual,
+  scrollToInstall = 0,
+}) {
   const {
     state,
     dispatch,
@@ -47,14 +51,27 @@ export default function BackupScreen({ install, onCreateManual }) {
   } = useStore()
   const { toast } = useToast()
   const fileRef = useRef(null)
+  const installCardRef = useRef(null)
   const [importError, setImportError] = useState('')
   const [pendingImport, setPendingImport] = useState(null)
   const [routineOpen, setRoutineOpen] = useState(false)
   const [tourOpen, setTourOpen] = useState(false)
   const [authBusy, setAuthBusy] = useState(false)
   const [syncing, setSyncing] = useState(false)
+  const [installHighlighted, setInstallHighlighted] = useState(false)
   const summary = summarizeState(state)
   const sessionActive = Boolean(state.session)
+
+  useEffect(() => {
+    if (!scrollToInstall) return undefined
+    const target = installCardRef.current
+    if (!target) return undefined
+
+    target.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    setInstallHighlighted(true)
+    const timer = window.setTimeout(() => setInstallHighlighted(false), 2500)
+    return () => window.clearTimeout(timer)
+  }, [scrollToInstall])
 
   const syncLabel =
     syncStatus === 'syncing'
@@ -339,7 +356,13 @@ export default function BackupScreen({ install, onCreateManual }) {
         </dl>
       </section>
 
-      <section className="backup-card" aria-labelledby="install-title">
+      <section
+        ref={installCardRef}
+        className={`backup-card backup-card--install${
+          installHighlighted ? ' is-highlighted' : ''
+        }`}
+        aria-labelledby="install-title"
+      >
         <div className="backup-card__head">
           <span className="backup-card__icon">
             <Smartphone size={22} aria-hidden="true" />

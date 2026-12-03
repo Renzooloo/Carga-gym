@@ -22,6 +22,15 @@ import { pingAnonymousDevice } from './lib/supabase.js'
 import { useInstallPrompt } from './lib/useInstallPrompt.js'
 
 const ADMIN_EMAIL = 'renzomasciangelo1332@gmail.com'
+const INSTALL_BANNER_KEY = 'carga_install_banner_dismissed'
+
+function readInstallBannerDismissed() {
+  try {
+    return window.localStorage.getItem(INSTALL_BANNER_KEY) === 'true'
+  } catch {
+    return false
+  }
+}
 
 export default function App() {
   const {
@@ -45,6 +54,10 @@ export default function App() {
   const [planEditRequest, setPlanEditRequest] = useState(null)
   const [adminReturnView, setAdminReturnView] = useState('today')
   const [tourOpen, setTourOpen] = useState(false)
+  const [installFocus, setInstallFocus] = useState(0)
+  const [installBannerDismissed, setInstallBannerDismissed] = useState(
+    readInstallBannerDismissed,
+  )
 
   const isAdmin =
     Boolean(user?.id) && user?.email?.toLowerCase() === ADMIN_EMAIL
@@ -56,6 +69,12 @@ export default function App() {
     !state.archivedRoutine
   const navLocked = isBrandNew
   const activeView = navLocked ? 'today' : view
+  const showInstallBanner =
+    planDays.length > 0 &&
+    !install.installed &&
+    !tourOpen &&
+    hasCompletedTour() &&
+    !installBannerDismissed
 
   const {
     needRefresh: [needRefresh],
@@ -83,6 +102,20 @@ export default function App() {
   function changeView(nextView) {
     setView(nextView)
     window.scrollTo({ top: 0, behavior: 'instant' })
+  }
+
+  function handleOpenInstallSection() {
+    changeView('backup')
+    setInstallFocus(Date.now())
+  }
+
+  function handleDismissInstallBanner() {
+    try {
+      window.localStorage.setItem(INSTALL_BANNER_KEY, 'true')
+    } catch {
+      // Si no se puede guardar, igual ocultamos el banner en esta sesión.
+    }
+    setInstallBannerDismissed(true)
   }
 
   function toggleAdmin() {
@@ -267,6 +300,9 @@ export default function App() {
               onStart={handleStart}
               onOpenRoutine={() => setRoutineOpen(true)}
               onCreateManual={handleCreateManualRoutine}
+              showInstallBanner={showInstallBanner}
+              onInstallApp={handleOpenInstallSection}
+              onDismissInstallBanner={handleDismissInstallBanner}
             />
           )}
           {activeView === 'resumen' && <ResumenScreen />}
@@ -280,7 +316,11 @@ export default function App() {
             />
           )}
           {activeView === 'backup' && (
-            <BackupScreen install={install} onCreateManual={handleCreateManualRoutine} />
+            <BackupScreen
+              install={install}
+              onCreateManual={handleCreateManualRoutine}
+              scrollToInstall={installFocus}
+            />
           )}
           {activeView === 'admin' && isAdmin && <AdminPanel />}
         </main>

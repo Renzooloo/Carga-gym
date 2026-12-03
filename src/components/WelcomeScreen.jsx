@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ArrowRight, CircleAlert, HardDrive } from 'lucide-react'
-import Brand, { PlateGlyph } from './Brand.jsx'
+import { PlateGlyph } from './Brand.jsx'
 import { useStore } from '../state/store.jsx'
 
 function GoogleGlyph() {
@@ -46,18 +46,17 @@ export default function WelcomeScreen() {
       <div className="welcome__grain" aria-hidden="true" />
 
       <header className="welcome__top">
-        <Brand />
         <span className="welcome__edition">Rutina · Cargas · Progreso</span>
       </header>
 
       <main className="welcome__hero">
         <div className="welcome__mark">
-          <PlateGlyph size={88} />
+          <PlateGlyph size={128} />
         </div>
-        <span className="welcome__kicker">Entrená con datos, no de memoria</span>
         <h1 className="welcome__title">
           <span>CARGA</span>
         </h1>
+        <span className="welcome__kicker">Entrená con datos, no de memoria</span>
         <p className="welcome__subtitle">
           Registrá tus series, controlá tus cargas y medí tu avance.
         </p>
@@ -69,42 +68,42 @@ export default function WelcomeScreen() {
           <span className="welcome__pillar-sep" aria-hidden="true" />
           <span>MODO OFFLINE</span>
         </div>
+
+        <div className="welcome__actions">
+          <button
+            type="button"
+            className="btn btn--yellow btn--block btn--cta"
+            onClick={handleGoogle}
+            disabled={busy}
+          >
+            <GoogleGlyph />
+            {busy ? 'Abriendo Google…' : 'Continuar con Google'}
+            <ArrowRight size={18} aria-hidden="true" />
+          </button>
+
+          <button
+            type="button"
+            className="welcome__guest"
+            onClick={continueAsGuest}
+          >
+            <HardDrive size={16} aria-hidden="true" />
+            Usar sin cuenta en este dispositivo
+          </button>
+
+          {authError && (
+            <p className="welcome__error" role="alert">
+              <CircleAlert size={16} aria-hidden="true" />
+              {authError}
+            </p>
+          )}
+
+          {!isSupabaseConfigured && (
+            <p className="welcome__hint">
+              La nube todavía no está configurada. Podés usar CARGA sin cuenta.
+            </p>
+          )}
+        </div>
       </main>
-
-      <footer className="welcome__actions">
-        <button
-          type="button"
-          className="btn btn--yellow btn--block btn--cta"
-          onClick={handleGoogle}
-          disabled={busy}
-        >
-          <GoogleGlyph />
-          {busy ? 'Abriendo Google…' : 'Continuar con Google'}
-          <ArrowRight size={18} aria-hidden="true" />
-        </button>
-
-        <button
-          type="button"
-          className="welcome__guest"
-          onClick={continueAsGuest}
-        >
-          <HardDrive size={16} aria-hidden="true" />
-          Usar sin cuenta en este dispositivo
-        </button>
-
-        {authError && (
-          <p className="welcome__error" role="alert">
-            <CircleAlert size={16} aria-hidden="true" />
-            {authError}
-          </p>
-        )}
-
-        {!isSupabaseConfigured && (
-          <p className="welcome__hint">
-            La nube todavía no está configurada. Podés usar CARGA sin cuenta.
-          </p>
-        )}
-      </footer>
     </div>
   )
 }

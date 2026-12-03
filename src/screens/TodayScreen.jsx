@@ -4,8 +4,10 @@ import {
   Check,
   CornerUpLeft,
   Play,
+  Smartphone,
   StickyNote,
   Timer,
+  X,
 } from 'lucide-react'
 import EmptyRoutineState from '../components/EmptyRoutineState.jsx'
 import ExerciseNoteSheet from '../components/ExerciseNoteSheet.jsx'
@@ -34,6 +36,9 @@ export default function TodayScreen({
   onStart,
   onOpenRoutine,
   onCreateManual,
+  showInstallBanner = false,
+  onInstallApp,
+  onDismissInstallBanner,
 }) {
   const { state, dispatch } = useStore()
   const { toast } = useToast()
@@ -198,6 +203,35 @@ export default function TodayScreen({
         isTraining ? ' has-session-note' : ''
       }`}
     >
+      {showInstallBanner && (
+        <section className="install-banner" aria-label="Instalar CARGA">
+          <div className="install-banner__text">
+            <Smartphone size={17} aria-hidden="true" />
+            <p>
+              Instalá CARGA en tu celular para abrirla en un toque y entrenar sin
+              internet.
+            </p>
+          </div>
+          <div className="install-banner__actions">
+            <button
+              type="button"
+              className="install-banner__cta"
+              onClick={onInstallApp}
+            >
+              Instalar
+            </button>
+            <button
+              type="button"
+              className="install-banner__close"
+              onClick={onDismissInstallBanner}
+              aria-label="Cerrar aviso de instalación"
+            >
+              <X size={16} aria-hidden="true" />
+            </button>
+          </div>
+        </section>
+      )}
+
       <section className="hero" aria-labelledby="today-title">
         <div className="hero__grain" aria-hidden="true" />
         <div className="hero__top">
