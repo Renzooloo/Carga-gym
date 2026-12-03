@@ -64,8 +64,8 @@ function normalizePlan(raw) {
   const seenIds = new Set()
   const weeks = raw.weeks.map((rawWeek, weekIndex) => {
     if (!rawWeek || !Array.isArray(rawWeek.days)) fail('Hay una semana con formato inválido.')
-    if (rawWeek.days.length !== MAX_DAYS) {
-      fail(`Cada semana debe tener ${MAX_DAYS} días.`)
+    if (rawWeek.days.length > MAX_DAYS) {
+      fail(`Cada semana puede tener hasta ${MAX_DAYS} días.`)
     }
 
     const weekId = safeId(rawWeek.id, 'semana', seenIds)

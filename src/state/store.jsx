@@ -1,5 +1,6 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -10,13 +11,50 @@ import {
 import { createSeedPlan, SEED_VERSION } from '../data/seed.js'
 import { clamp, roundTo, slugify, titleParts, uid } from '../lib/utils.js'
 import { loadState, saveState } from '../lib/storage.js'
+import { normalizeState } from '../lib/schema.js'
+import {
+  fetchUserData,
+  isSupabaseConfigured,
+  signInWithGoogle,
+  signOut,
+  supabase,
+  uploadUserData,
+} from '../lib/supabase.js'
 
 const StoreContext = createContext(null)
+const GUEST_KEY = 'carga:guest:v1'
+
+function readGuestMode() {
+  try {
+    return window.localStorage.getItem(GUEST_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+function writeGuestMode(value) {
+  try {
+    if (value) window.localStorage.setItem(GUEST_KEY, '1')
+    else window.localStorage.removeItem(GUEST_KEY)
+  } catch {
+    // El modo invitado solo dura la sesión si el navegador no permite guardar.
+  }
+}
+
+export function createEmptyPlan() {
+  return {
+    weeks: Array.from({ length: 4 }, (_, weekIndex) => ({
+      id: `semana-${weekIndex + 1}`,
+      label: `Semana ${weekIndex + 1}`,
+      days: [],
+    })),
+  }
+}
 
 export function createInitialState() {
   return {
     version: 1,
-    plan: createSeedPlan(),
+    plan: createEmptyPlan(),
     weights: {},
     cursor: { month: 1, week: 0, day: 0 },
     session: null,
@@ -27,6 +65,13 @@ export function createInitialState() {
       seedVersion: SEED_VERSION,
     },
   }
+}
+
+export function hasRoutine(state) {
+  return Boolean(
+    state?.plan?.weeks?.some((week) => week.days.length > 0) ||
+      state?.history?.length,
+  )
 }
 
 export function getWeek(state, weekIndex = state.cursor.week) {
@@ -97,8 +142,8 @@ export function sessionStats(session) {
   }
 }
 
-export function advanceCursor(cursor, weeksCount = 4) {
-  if (cursor.day < 2) {
+export function advanceCursor(cursor, weeksCount = 4, daysCount = 3) {
+  if (cursor.day < Math.max(0, daysCount - 1)) {
     return { ...cursor, day: cursor.day + 1 }
   }
   if (cursor.week < weeksCount - 1) {
@@ -127,16 +172,18 @@ export function getNextCursor(state) {
 
   const completed = getCompletedDays(state)
   completed.add(trained.day)
+  const daysCount = Math.max(1, state.plan.weeks[current.week]?.days.length ?? 1)
 
-  if (completed.size >= 3) {
+  if (completed.size >= daysCount) {
     return advanceCursor(
-      { ...current, day: 2 },
+      { ...current, day: daysCount - 1 },
       state.plan.weeks.length,
+      daysCount,
     )
   }
 
-  for (let offset = 1; offset <= 3; offset += 1) {
-    const index = (trained.day + offset) % 3
+  for (let offset = 1; offset <= daysCount; offset += 1) {
+    const index = (trained.day + offset) % daysCount
     if (!completed.has(index)) return { ...current, day: index }
   }
 
@@ -193,6 +240,50 @@ function replicateCanonicalDays(plan) {
   }
 }
 
+export function buildPlanFromRoutine(days) {
+  const canonicalDays = (Array.isArray(days) ? days : [])
+    .slice(0, 3)
+    .filter((day) => day && (day.title || day.name))
+    .map((day, dayIndex) => {
+      const title = String(day.title ?? day.name ?? `Día ${dayIndex + 1}`)
+        .trim()
+        .slice(0, 60) || `Día ${dayIndex + 1}`
+      return {
+        id: `semana-1-dia-${dayIndex + 1}`,
+        title,
+        short: String(day.short ?? titleParts(title)[0]).slice(0, 18),
+        exercises: (Array.isArray(day.exercises) ? day.exercises : [])
+          .filter((exercise) => exercise && String(exercise.name ?? '').trim())
+          .map((exercise, exerciseIndex) => {
+            const name = String(exercise.name).trim().slice(0, 80)
+            return {
+              id: `semana-1-dia-${dayIndex + 1}-ej-${exerciseIndex + 1}`,
+              key: String(exercise.key ?? '').trim() || slugify(name),
+              name,
+              sets: Math.round(clamp(Number(exercise.sets) || 1, 1, 20)),
+              reps: String(exercise.reps ?? '10').trim().slice(0, 24) || '10',
+              baseWeight: roundTo(
+                clamp(Number(exercise.baseWeight ?? exercise.weight ?? exercise.peso) || 0, 0, 500),
+                2,
+              ),
+              note: String(exercise.note ?? exercise.nota ?? '').trim().slice(0, 160),
+              bloque: String(exercise.bloque ?? '').trim().slice(0, 40),
+            }
+          }),
+      }
+    })
+
+  const base = {
+    weeks: Array.from({ length: 4 }, (_, weekIndex) => ({
+      id: `semana-${weekIndex + 1}`,
+      label: `Semana ${weekIndex + 1}`,
+      days: weekIndex === 0 ? canonicalDays : [],
+    })),
+  }
+
+  return replicateCanonicalDays(base)
+}
+
 function updateDay(state, weekId, dayId, updater) {
   const weekIndex = state.plan.weeks.findIndex((week) => week.id === weekId)
   if (weekIndex < 0) return state
@@ -222,7 +313,11 @@ function reducer(state, action) {
       if (state.session) return state
       const week = getWeek(state)
       const dayIndex = Math.round(
-        clamp(Number.isInteger(action.day) ? action.day : state.cursor.day, 0, 2),
+        clamp(
+          Number.isInteger(action.day) ? action.day : state.cursor.day,
+          0,
+          Math.max(0, (week?.days.length ?? 1) - 1),
+        ),
       )
       const day = week?.days[dayIndex]
       if (!day || !day.exercises.length) return state
@@ -417,7 +512,8 @@ function reducer(state, action) {
     case 'SET_CURSOR': {
       if (state.session) return state
       const week = Math.round(clamp(Number(action.week), 0, state.plan.weeks.length - 1))
-      const day = Math.round(clamp(Number(action.day), 0, 2))
+      const daysCount = Math.max(1, state.plan.weeks[week]?.days.length ?? 1)
+      const day = Math.round(clamp(Number(action.day), 0, daysCount - 1))
       return { ...state, cursor: { ...state.cursor, week, day } }
     }
 
@@ -460,6 +556,24 @@ function reducer(state, action) {
 
     case 'DISCARD_SESSION':
       return { ...state, session: null }
+
+    case 'REPLACE_ROUTINE': {
+      const plan = buildPlanFromRoutine(action.days)
+      const weights = {}
+      plan.weeks[0]?.days.forEach((day) => {
+        day.exercises.forEach((exercise) => {
+          weights[exercise.key] = exercise.baseWeight
+        })
+      })
+
+      return {
+        ...state,
+        plan,
+        weights,
+        cursor: { month: 1, week: 0, day: 0 },
+        session: null,
+      }
+    }
 
     case 'RESET_PLAN':
       return {

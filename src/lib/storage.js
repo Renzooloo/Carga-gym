@@ -1,5 +1,4 @@
 import { normalizeState } from './schema.js'
-import { createSeedPlan, SEED_VERSION } from '../data/seed.js'
 
 export const STORAGE_KEY = 'carga:state:v1'
 const SAVED_AT_KEY = 'carga:saved-at:v1'
@@ -14,22 +13,6 @@ function storageAvailable() {
   } catch {
     return false
   }
-}
-
-function migrateSeed(state) {
-  if (state.meta.seedVersion >= SEED_VERSION) return state
-
-  // Aplica la rutina definitiva sin pedirle al usuario que borre nada:
-  // conserva pesos, historial y posición del ciclo.
-  return normalizeState(
-    {
-      ...state,
-      plan: createSeedPlan(),
-      session: null,
-      meta: { ...state.meta, seedVersion: SEED_VERSION },
-    },
-    { allowSession: false },
-  )
 }
 
 export function loadState(fallbackStateFactory) {
@@ -48,13 +31,12 @@ export function loadState(fallbackStateFactory) {
   }
 
   try {
-    const loaded = normalizeState(JSON.parse(raw), { allowSession: true })
-    const state = migrateSeed(loaded)
+    const state = normalizeState(JSON.parse(raw), { allowSession: true })
     return {
       state,
       firstRun: false,
       recovered: false,
-      migrated: state !== loaded,
+      migrated: false,
       error: null,
     }
   } catch (error) {
