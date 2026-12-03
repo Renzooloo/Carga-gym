@@ -68,6 +68,13 @@ export default function BackupScreen({ install }) {
               ? 'Solo en este dispositivo'
               : 'Guardado local'
 
+  const syncTone =
+    syncStatus === 'synced' || syncStatus === 'syncing'
+      ? 'success'
+      : syncStatus === 'offline' || syncStatus === 'error' || user
+        ? 'danger'
+        : 'neutral'
+
   async function handleGoogle() {
     setAuthBusy(true)
     const result = await signInWithGoogle()
@@ -163,9 +170,9 @@ export default function BackupScreen({ install }) {
           </div>
         </div>
 
-        <div className="account-status">
+        <div className={`account-status account-status--${syncTone}`}>
           <span
-            className={`account-status__dot account-status__dot--${syncStatus}`}
+            className={`account-status__dot account-status__dot--${syncTone}`}
             aria-hidden="true"
           />
           <div>
@@ -193,7 +200,7 @@ export default function BackupScreen({ install }) {
             <>
               <button
                 type="button"
-                className="btn btn--ghost"
+                className="btn btn--sync"
                 onClick={handleSync}
                 disabled={syncing || syncStatus === 'syncing'}
               >

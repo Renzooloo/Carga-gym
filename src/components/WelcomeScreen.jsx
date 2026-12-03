@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ArrowRight, CircleAlert, HardDrive } from 'lucide-react'
-import Brand from './Brand.jsx'
+import Brand, { PlateGlyph } from './Brand.jsx'
 import { useStore } from '../state/store.jsx'
 
 function GoogleGlyph() {
@@ -51,19 +51,23 @@ export default function WelcomeScreen() {
       </header>
 
       <main className="welcome__hero">
+        <div className="welcome__mark">
+          <PlateGlyph size={88} />
+        </div>
         <span className="welcome__kicker">Entrená con datos, no de memoria</span>
         <h1 className="welcome__title">
           <span>CARGA</span>
         </h1>
         <p className="welcome__subtitle">
-          Controlá tu rutina, tus cargas y tu progreso sin vueltas.
+          Registrá tus series, controlá tus cargas y medí tu avance.
         </p>
 
-        <div className="welcome__plates" aria-hidden="true">
-          <span className="welcome__plate welcome__plate--yellow">15</span>
-          <span className="welcome__plate">20</span>
-          <span className="welcome__plate">25</span>
-          <span className="welcome__plate welcome__plate--ink">CARGA</span>
+        <div className="welcome__pillars" aria-label="Pilares de CARGA">
+          <span>PLAN SEMANAL</span>
+          <span className="welcome__pillar-sep" aria-hidden="true" />
+          <span>SERIES Y KG</span>
+          <span className="welcome__pillar-sep" aria-hidden="true" />
+          <span>MODO OFFLINE</span>
         </div>
       </main>
 

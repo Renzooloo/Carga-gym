@@ -98,6 +98,18 @@
   border-color: rgba(198, 60, 46, 0.35);
 }
 
+.btn--sync {
+  border-color: var(--sync-ok);
+  background: var(--sync-ok);
+  color: var(--sync-ink);
+}
+
+.btn--sync:hover:not(:disabled),
+.btn--sync:active:not(:disabled) {
+  background: var(--sync-ok-bright);
+  border-color: var(--sync-ok-bright);
+}
+
 .btn--small {
   min-height: 44px;
   padding: 0 12px;

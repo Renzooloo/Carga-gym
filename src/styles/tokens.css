@@ -16,6 +16,11 @@
   --yellow: #f2c94c;
   --red: #c63c2e;
   --red-2: #a62d22;
+  --sync-ok: #22c55e;
+  --sync-ok-bright: #4ade80;
+  --sync-error: #ef4444;
+  --sync-error-bright: #f87171;
+  --sync-ink: #0f1512;
 
   --line: rgba(21, 28, 24, 0.15);
   --line-strong: rgba(21, 28, 24, 0.3);

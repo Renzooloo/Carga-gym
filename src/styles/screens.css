@@ -2453,6 +2453,16 @@
   padding: 44px 0 34px;
 }
 
+.welcome__mark {
+  margin-bottom: 18px;
+  color: var(--chalk);
+}
+
+.welcome__mark svg {
+  width: 88px;
+  height: 88px;
+}
+
 .welcome__kicker {
   display: inline-flex;
   align-items: center;
@@ -2496,38 +2506,25 @@
   line-height: 1.35;
 }
 
-.welcome__plates {
+.welcome__pillars {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
+  align-items: center;
+  gap: 8px;
   margin-top: 30px;
-}
-
-.welcome__plate {
-  display: grid;
-  min-width: 52px;
-  min-height: 50px;
-  padding: 0 9px;
-  place-items: center;
-  border: 1px solid var(--line-dark-strong);
   color: var(--chalk-faint);
   font-family: var(--font-display);
-  font-size: 15px;
+  font-size: 9.5px;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.11em;
+  line-height: 1.2;
 }
 
-.welcome__plate--yellow {
-  border-color: var(--yellow);
-  background: var(--yellow);
-  color: var(--ink);
-}
-
-.welcome__plate--ink {
-  border-color: var(--chalk);
-  color: var(--chalk);
-  font-size: 11px;
-  letter-spacing: 0.12em;
+.welcome__pillar-sep {
+  width: 1px;
+  height: 12px;
+  flex: none;
+  background: var(--line-dark-strong);
 }
 
 .welcome__actions {
@@ -2608,11 +2605,17 @@
     max-width: 460px;
   }
 
-  .welcome__plates {
+  .welcome__mark svg {
+    width: 104px;
+    height: 104px;
+  }
+
+  .welcome__pillars {
     position: absolute;
     right: 0;
     bottom: 28px;
     margin-top: 0;
+    font-size: 10.5px;
   }
 }
 
@@ -3374,6 +3377,14 @@
   background: var(--pine-2);
 }
 
+.account-status--success {
+  border-color: rgba(34, 197, 94, 0.55);
+}
+
+.account-status--danger {
+  border-color: rgba(239, 68, 68, 0.62);
+}
+
 .account-status > div {
   display: flex;
   min-width: 0;
@@ -3395,8 +3406,24 @@
   font-size: 10.5px;
 }
 
+.account-status--success span {
+  color: var(--sync-ok-bright);
+}
+
+.account-status--danger span {
+  color: var(--sync-error-bright);
+}
+
 .account-status > svg {
   color: var(--chalk-faint);
+}
+
+.account-status--success > svg {
+  color: var(--sync-ok-bright);
+}
+
+.account-status--danger > svg {
+  color: var(--sync-error-bright);
 }
 
 .account-status__dot {
@@ -3407,22 +3434,16 @@
   background: var(--chalk-faint);
 }
 
-.account-status__dot--synced {
-  background: var(--yellow);
-  box-shadow: 0 0 0 3px rgba(242, 201, 76, 0.16);
+.account-status__dot--success {
+  background: var(--sync-ok);
 }
 
-.account-status__dot--syncing {
-  background: var(--yellow);
-  animation: boot-pulse 900ms ease-in-out infinite;
+.account-status__dot--danger {
+  background: var(--sync-error);
 }
 
-.account-status__dot--offline {
+.account-status__dot--neutral {
   background: var(--chalk-faint);
-}
-
-.account-status__dot--error {
-  background: var(--red);
 }
 
 .backup-card--account .backup-card__actions .btn--ghost {
@@ -3436,9 +3457,9 @@
 }
 
 .backup-card--account .inline-error {
-  border-left-color: var(--red);
-  background: rgba(198, 60, 46, 0.16);
-  color: #ffcac2;
+  border-left-color: var(--sync-error);
+  background: rgba(239, 68, 68, 0.16);
+  color: var(--sync-error-bright);
 }
 
 @media (min-width: 640px) {
