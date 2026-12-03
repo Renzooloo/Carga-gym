@@ -1,0 +1,358 @@
+.shell {
+  min-height: 100dvh;
+}
+
+.shell__content {
+  min-height: 100dvh;
+  padding-bottom: var(--nav-total);
+}
+
+.view {
+  width: 100%;
+}
+
+.view--plan,
+.view--backup {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 24px 20px 48px;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: currentColor;
+}
+
+.brand__glyph {
+  flex: none;
+}
+
+.brand__name {
+  font-family: var(--font-display);
+  font-size: 23px;
+  font-weight: 800;
+  letter-spacing: 0.055em;
+  line-height: 1;
+}
+
+.mobile-header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 56px;
+  padding: calc(8px + var(--safe-top)) 20px 8px;
+  background: var(--chalk);
+  border-bottom: 1px solid var(--line);
+}
+
+.mobile-header__date {
+  max-width: 52%;
+  color: var(--ink-3);
+  font-size: 11.5px;
+  font-weight: 500;
+  text-align: right;
+  line-height: 1.25;
+}
+
+.sidebar {
+  display: none;
+}
+
+.bottom-nav {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 40;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  height: var(--nav-total);
+  padding-bottom: var(--safe-bottom);
+  background: var(--chalk);
+  border-top: 1px solid var(--line-strong);
+}
+
+.bottom-nav__item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 56px;
+  color: var(--ink-3);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  transition:
+    color 140ms var(--ease-out),
+    background-color 140ms var(--ease-out);
+}
+
+.bottom-nav__item.is-active {
+  color: var(--cobalt);
+  font-weight: 600;
+  background: linear-gradient(to bottom, rgba(242, 201, 76, 0.16), transparent 72%);
+}
+
+.bottom-nav__item:active {
+  background: var(--chalk-deep);
+}
+
+.app-banner {
+  display: flex;
+  gap: 11px;
+  align-items: flex-start;
+  margin: 12px 20px 0;
+  padding: 13px 14px;
+  background: var(--chalk-raised);
+  border-left: 3px solid var(--red);
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.app-banner svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--red);
+}
+
+.app-banner p {
+  line-height: 1.45;
+}
+
+.update-banner {
+  position: fixed;
+  right: 16px;
+  bottom: calc(var(--nav-total) + 14px);
+  left: 16px;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 auto;
+  max-width: 520px;
+  padding: 10px 12px 10px 14px;
+  background: var(--ink);
+  color: var(--chalk);
+  border: 1px solid var(--pine-4);
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.25);
+  font-size: 12.5px;
+}
+
+.update-banner p {
+  flex: 1;
+}
+
+.update-banner .text-button {
+  color: var(--yellow);
+  font-size: 12px;
+}
+
+.update-banner .icon-button {
+  color: var(--chalk-soft);
+}
+
+.toast-stack {
+  position: fixed;
+  right: 16px;
+  top: calc(var(--safe-top) + 66px);
+  left: 16px;
+  z-index: 300;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  max-width: 520px;
+  margin: 0 auto;
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 12px 12px 14px;
+  background: var(--ink);
+  color: var(--chalk);
+  border-left: 3px solid var(--yellow);
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.22);
+  animation: toast-in 180ms var(--ease-out);
+  pointer-events: auto;
+}
+
+.toast--error {
+  border-left-color: var(--red);
+}
+
+.toast__message {
+  flex: 1;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.toast__close {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin: -4px -4px -4px 0;
+  color: var(--chalk-soft);
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (min-width: 1024px) {
+  .shell__content {
+    margin-left: 236px;
+    padding-bottom: 0;
+  }
+
+  .mobile-header {
+    display: none;
+  }
+
+  .bottom-nav {
+    display: none;
+  }
+
+  .sidebar {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    width: 236px;
+    padding: calc(30px + var(--safe-top)) 18px calc(24px + var(--safe-bottom));
+    background: var(--pine);
+    color: var(--chalk);
+    border-right: 1px solid var(--pine-3);
+  }
+
+  .sidebar__brand {
+    padding: 0 10px;
+  }
+
+  .sidebar__nav {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-top: 42px;
+  }
+
+  .sidebar__link {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 48px;
+    padding: 0 12px;
+    color: var(--chalk-soft);
+    font-size: 14px;
+    font-weight: 500;
+    text-align: left;
+    transition:
+      background-color 140ms var(--ease-out),
+      color 140ms var(--ease-out);
+  }
+
+  .sidebar__link::before {
+    content: '';
+    position: absolute;
+    top: 9px;
+    bottom: 9px;
+    left: 0;
+    width: 3px;
+    background: transparent;
+  }
+
+  .sidebar__link:hover {
+    color: var(--chalk);
+    background: rgba(242, 239, 229, 0.05);
+  }
+
+  .sidebar__link.is-active {
+    color: var(--chalk);
+    background: var(--pine-3);
+  }
+
+  .sidebar__link.is-active::before {
+    background: var(--yellow);
+  }
+
+  .sidebar__footer {
+    margin-top: auto;
+    padding: 18px 10px 0;
+    border-top: 1px solid var(--line-dark);
+  }
+
+  .sidebar__cycle {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .sidebar__cycle-label {
+    color: var(--chalk-faint);
+    font-size: 11.5px;
+  }
+
+  .sidebar__cycle strong {
+    font-family: var(--font-display);
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .sidebar__save {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 14px;
+    color: var(--chalk-faint);
+    font-size: 11px;
+  }
+
+  .view--plan,
+  .view--backup {
+    padding: 42px 48px 80px;
+  }
+
+  .app-banner {
+    max-width: 900px;
+    margin: 20px 48px 0;
+  }
+
+  .update-banner {
+    right: 28px;
+    bottom: 28px;
+    left: auto;
+    margin: 0;
+    width: 380px;
+  }
+
+  .toast-stack {
+    right: 28px;
+    top: 28px;
+    left: auto;
+    margin: 0;
+    width: 380px;
+  }
+}

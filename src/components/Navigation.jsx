@@ -1,0 +1,78 @@
+import { Archive, House, ListChecks, ShieldCheck } from 'lucide-react'
+import Brand from './Brand.jsx'
+import { formatLongDate } from '../lib/format.js'
+
+export const NAV_ITEMS = [
+  { id: 'today', label: 'Hoy', icon: House },
+  { id: 'plan', label: 'Plan', icon: ListChecks },
+  { id: 'backup', label: 'Respaldo', icon: Archive },
+]
+
+export function MobileHeader() {
+  return (
+    <header className="mobile-header">
+      <Brand />
+      <span className="mobile-header__date">{formatLongDate()}</span>
+    </header>
+  )
+}
+
+export function BottomNav({ view, onChange }) {
+  return (
+    <nav className="bottom-nav" aria-label="Navegación principal">
+      {NAV_ITEMS.map((item) => {
+        const Icon = item.icon
+        const active = view === item.id
+        return (
+          <button
+            key={item.id}
+            type="button"
+            className={`bottom-nav__item${active ? ' is-active' : ''}`}
+            onClick={() => onChange(item.id)}
+            aria-current={active ? 'page' : undefined}
+          >
+            <Icon size={22} strokeWidth={active ? 2.4 : 1.9} aria-hidden="true" />
+            <span>{item.label}</span>
+          </button>
+        )
+      })}
+    </nav>
+  )
+}
+
+export function Sidebar({ view, onChange, month, week }) {
+  return (
+    <aside className="sidebar">
+      <Brand className="sidebar__brand" />
+      <nav className="sidebar__nav" aria-label="Navegación principal">
+        {NAV_ITEMS.map((item) => {
+          const Icon = item.icon
+          const active = view === item.id
+          return (
+            <button
+              key={item.id}
+              type="button"
+              className={`sidebar__link${active ? ' is-active' : ''}`}
+              onClick={() => onChange(item.id)}
+              aria-current={active ? 'page' : undefined}
+            >
+              <Icon size={21} strokeWidth={active ? 2.4 : 1.9} aria-hidden="true" />
+              <span>{item.label}</span>
+            </button>
+          )
+        })}
+      </nav>
+
+      <div className="sidebar__footer">
+        <div className="sidebar__cycle">
+          <span className="sidebar__cycle-label">Mes {month}</span>
+          <strong>Semana {week}</strong>
+        </div>
+        <p className="sidebar__save">
+          <ShieldCheck size={16} aria-hidden="true" />
+          Guardado automático
+        </p>
+      </div>
+    </aside>
+  )
+}

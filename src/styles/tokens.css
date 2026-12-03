@@ -1,0 +1,47 @@
+:root {
+  color-scheme: light;
+
+  --chalk: #f2efe5;
+  --chalk-raised: #f8f5ec;
+  --chalk-deep: #e6e1d1;
+  --ink: #151c18;
+  --ink-2: #3c473f;
+  --ink-3: #626b61;
+  --pine: #14342b;
+  --pine-2: #0e2922;
+  --pine-3: #1d473a;
+  --pine-4: #265747;
+  --cobalt: #2c4fdb;
+  --cobalt-2: #1f3db5;
+  --yellow: #f2c94c;
+  --red: #c63c2e;
+  --red-2: #a62d22;
+
+  --line: rgba(21, 28, 24, 0.15);
+  --line-strong: rgba(21, 28, 24, 0.3);
+  --line-dark: rgba(242, 239, 229, 0.16);
+  --line-dark-strong: rgba(242, 239, 229, 0.32);
+  --chalk-soft: rgba(242, 239, 229, 0.68);
+  --chalk-faint: rgba(242, 239, 229, 0.58);
+
+  --font-ui: 'Saira', 'Segoe UI', sans-serif;
+  --font-display: 'Saira Condensed', 'Arial Narrow', sans-serif;
+
+  --radius: 2px;
+  --nav-height: 64px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --nav-total: calc(var(--nav-height) + var(--safe-bottom));
+
+  --hard-shadow: 0 3px 0 var(--pine-2);
+  --hard-shadow-dark: 0 3px 0 #06150f;
+
+  --focus: var(--cobalt);
+  --ease-out: cubic-bezier(0.22, 0.68, 0.24, 1);
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --nav-height: 0px;
+  }
+}

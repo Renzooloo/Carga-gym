@@ -1,0 +1,159 @@
+import { useEffect, useState } from 'react'
+import { RefreshCw, TriangleAlert, X } from 'lucide-react'
+import { useRegisterSW } from 'virtual:pwa-register/react'
+import { BottomNav, MobileHeader, Sidebar } from './components/Navigation.jsx'
+import SummarySheet from './components/SummarySheet.jsx'
+import { useToast } from './components/Toast.jsx'
+import BackupScreen from './screens/BackupScreen.jsx'
+import PlanScreen from './screens/PlanScreen.jsx'
+import TodayScreen from './screens/TodayScreen.jsx'
+import WorkoutScreen from './screens/WorkoutScreen.jsx'
+import { buildSessionSummary, useStore } from './state/store.jsx'
+import { useInstallPrompt } from './lib/useInstallPrompt.js'
+
+export default function App() {
+  const {
+    state,
+    dispatch,
+    storageError,
+    startupNotice,
+    dismissStartupNotice,
+  } = useStore()
+  const { toast } = useToast()
+  const install = useInstallPrompt()
+  const [view, setView] = useState('today')
+  const [workoutOpen, setWorkoutOpen] = useState(false)
+  const [summary, setSummary] = useState(null)
+  const [updateDismissed, setUpdateDismissed] = useState(false)
+
+  const {
+    needRefresh: [needRefresh],
+    offlineReady: [offlineReady],
+    updateServiceWorker,
+  } = useRegisterSW()
+
+  useEffect(() => {
+    if (offlineReady) toast('CARGA quedó lista para usar sin conexión.')
+  }, [offlineReady, toast])
+
+  useEffect(() => {
+    if (!state.session && workoutOpen) setWorkoutOpen(false)
+  }, [state.session, workoutOpen])
+
+  function changeView(nextView) {
+    setView(nextView)
+    window.scrollTo({ top: 0, behavior: 'instant' })
+  }
+
+  function handleStart(dayIndex) {
+    if (!state.session) {
+      dispatch({
+        type: 'START_SESSION',
+        day: Number.isInteger(dayIndex) ? dayIndex : undefined,
+      })
+    }
+    setWorkoutOpen(true)
+  }
+
+  function handleFinish() {
+    const finished = buildSessionSummary(state)
+    if (!finished) return
+    dispatch({ type: 'FINISH_SESSION', endedAt: finished.endedAt })
+    setWorkoutOpen(false)
+    setView('today')
+    setSummary(finished)
+  }
+
+  function handleDiscard() {
+    dispatch({ type: 'DISCARD_SESSION' })
+    setWorkoutOpen(false)
+    toast('Sesión descartada')
+  }
+
+  function handleUpdate() {
+    if (state.session) {
+      toast('Terminá la sesión para aplicar la actualización.')
+      return
+    }
+    updateServiceWorker(true)
+  }
+
+  return (
+    <div className="shell">
+      <a href="#main" className="skip-link">
+        Saltar al contenido
+      </a>
+
+      <Sidebar
+        view={view}
+        onChange={changeView}
+        month={state.cursor.month}
+        week={state.cursor.week + 1}
+      />
+
+      <div className="shell__content">
+        {!workoutOpen && <MobileHeader />}
+
+        {(startupNotice || storageError) && !workoutOpen && (
+          <div className="app-banner" role="alert">
+            <TriangleAlert size={19} aria-hidden="true" />
+            <div>
+              <p>{startupNotice || storageError}</p>
+              {startupNotice && (
+                <button type="button" className="text-button" onClick={dismissStartupNotice}>
+                  Entendido
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        <main id="main" className={`view view--${view}`}>
+          {view === 'today' && <TodayScreen onStart={handleStart} />}
+          {view === 'plan' && (
+            <PlanScreen onOpenSession={() => setWorkoutOpen(true)} />
+          )}
+          {view === 'backup' && <BackupScreen install={install} />}
+        </main>
+
+        {!workoutOpen && <BottomNav view={view} onChange={changeView} />}
+      </div>
+
+      {workoutOpen && state.session && (
+        <WorkoutScreen
+          onClose={() => setWorkoutOpen(false)}
+          onFinish={handleFinish}
+          onDiscard={handleDiscard}
+        />
+      )}
+
+      {summary && (
+        <SummarySheet
+          summary={summary}
+          onClose={() => {
+            setSummary(null)
+            setView('today')
+          }}
+        />
+      )}
+
+      {needRefresh && !updateDismissed && !workoutOpen && (
+        <div className="update-banner" role="status">
+          <RefreshCw size={17} aria-hidden="true" />
+          <p>Hay una versión nueva de CARGA.</p>
+          <button type="button" className="text-button" onClick={handleUpdate}>
+            Actualizar
+          </button>
+          <button
+            type="button"
+            className="icon-button icon-button--small"
+            onClick={() => setUpdateDismissed(true)}
+            aria-label="Cerrar aviso de actualización"
+          >
+            <X size={16} aria-hidden="true" />
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}

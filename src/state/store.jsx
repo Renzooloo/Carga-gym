@@ -1,0 +1,524 @@
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from 'react'
+import { createSeedPlan, SEED_VERSION } from '../data/seed.js'
+import { clamp, roundTo, slugify, titleParts, uid } from '../lib/utils.js'
+import { loadState, saveState } from '../lib/storage.js'
+
+const StoreContext = createContext(null)
+
+export function createInitialState() {
+  return {
+    version: 1,
+    plan: createSeedPlan(),
+    weights: {},
+    cursor: { month: 1, week: 0, day: 0 },
+    session: null,
+    history: [],
+    meta: {
+      createdAt: Date.now(),
+      lastExportedAt: null,
+      seedVersion: SEED_VERSION,
+    },
+  }
+}
+
+export function getWeek(state, weekIndex = state.cursor.week) {
+  return state.plan.weeks[weekIndex] ?? state.plan.weeks[0]
+}
+
+export function getCursorDay(state) {
+  return getWeek(state)?.days[state.cursor.day] ?? null
+}
+
+// Días realmente completados dentro de la semana del cursor. Se apoya en el
+// historial para que el estado sobreviva a recargas y a la migración del seed.
+export function getCompletedDays(state, weekIndex = state.cursor.week) {
+  const completed = new Set()
+  state.history.forEach((entry) => {
+    if (entry.month === state.cursor.month && entry.week === weekIndex) {
+      completed.add(entry.day)
+    }
+  })
+  return completed
+}
+
+export function getDayById(state, weekId, dayId) {
+  const week = state.plan.weeks.find((item) => item.id === weekId)
+  return week?.days.find((day) => day.id === dayId) ?? null
+}
+
+export function getEffectiveWeight(state, exercise) {
+  if (!exercise) return 0
+  const stored = state.weights[exercise.key]
+  return Number.isFinite(stored) ? stored : Number(exercise.baseWeight) || 0
+}
+
+export function cloneDay(day) {
+  return {
+    id: day.id,
+    title: day.title,
+    short: day.short,
+    exercises: day.exercises.map((exercise) => ({ ...exercise })),
+  }
+}
+
+export function nextPendingId(exercises, status, fromId, { includeFrom = false } = {}) {
+  if (!exercises.length) return null
+  const ids = exercises.map((exercise) => exercise.id)
+  const fromIndex = ids.indexOf(fromId)
+  const start = fromIndex < 0 ? -1 : fromIndex
+  const firstOffset = includeFrom ? 0 : 1
+
+  for (let offset = firstOffset; offset <= ids.length; offset += 1) {
+    const id = ids[(start + offset + ids.length) % ids.length]
+    if (status[id] !== 'done') return id
+  }
+
+  return null
+}
+
+export function sessionStats(session) {
+  const exercises = session?.snapshot?.exercises ?? []
+  const values = Object.values(session?.status ?? {})
+  const done = values.filter((value) => value === 'done').length
+  const skipped = values.filter((value) => value === 'skipped').length
+  return {
+    total: exercises.length,
+    done,
+    skipped,
+    pending: exercises.length - done,
+  }
+}
+
+export function advanceCursor(cursor, weeksCount = 4) {
+  if (cursor.day < 2) {
+    return { ...cursor, day: cursor.day + 1 }
+  }
+  if (cursor.week < weeksCount - 1) {
+    return { ...cursor, week: cursor.week + 1, day: 0 }
+  }
+  return { month: cursor.month + 1, week: 0, day: 0 }
+}
+
+// El avance se calcula con los días realmente completados de la semana: si los
+// tres están hechos, recién ahí cambia la semana; si falta alguno, el cursor
+// vuelve a ese día pendiente. Repetir un día anterior nunca hace retroceder.
+export function getNextCursor(state) {
+  const { session } = state
+  if (!session) return state.cursor
+
+  const current = {
+    month: state.cursor.month,
+    week: state.cursor.week,
+    day: state.cursor.day,
+  }
+  const trained = { month: session.month, week: session.week, day: session.day }
+
+  if (trained.month !== current.month || trained.week !== current.week) {
+    return current
+  }
+
+  const completed = getCompletedDays(state)
+  completed.add(trained.day)
+
+  if (completed.size >= 3) {
+    return advanceCursor(
+      { ...current, day: 2 },
+      state.plan.weeks.length,
+    )
+  }
+
+  for (let offset = 1; offset <= 3; offset += 1) {
+    const index = (trained.day + offset) % 3
+    if (!completed.has(index)) return { ...current, day: index }
+  }
+
+  return current
+}
+
+export function buildSessionSummary(state) {
+  const session = state.session
+  if (!session) return null
+
+  const endedAt = Date.now()
+  const stats = sessionStats(session)
+  const nextCursor = getNextCursor(state)
+  const nextWeek = state.plan.weeks[nextCursor.week]
+  const nextDay = nextWeek?.days[nextCursor.day]
+
+  return {
+    endedAt,
+    startedAt: session.startedAt,
+    duration: Math.max(0, endedAt - session.startedAt),
+    dayTitle: session.snapshot.title,
+    month: session.month,
+    week: session.week,
+    day: session.day,
+    ...stats,
+    nextCursor,
+    nextTitle: nextDay?.title ?? '',
+    nextDayNumber: nextCursor.day + 1,
+    nextWeekNumber: nextCursor.week + 1,
+    exerciseCount: session.snapshot.exercises.length,
+  }
+}
+
+function replicateCanonicalDays(plan) {
+  const canonical = plan.weeks[0]
+  if (!canonical) return plan
+
+  return {
+    ...plan,
+    weeks: plan.weeks.map((week) => ({
+      ...week,
+      days: canonical.days.map((day, dayIndex) => {
+        const dayId = `${week.id}-dia-${dayIndex + 1}`
+        return {
+          ...day,
+          id: dayId,
+          exercises: day.exercises.map((exercise, exerciseIndex) => ({
+            ...exercise,
+            id: `${dayId}-ej-${exerciseIndex + 1}`,
+          })),
+        }
+      }),
+    })),
+  }
+}
+
+function updateDay(state, weekId, dayId, updater) {
+  const weekIndex = state.plan.weeks.findIndex((week) => week.id === weekId)
+  if (weekIndex < 0) return state
+
+  let plan = {
+    ...state.plan,
+    weeks: state.plan.weeks.map((week, index) =>
+      index !== weekIndex
+        ? week
+        : {
+            ...week,
+            days: week.days.map((day) => (day.id !== dayId ? day : updater(day))),
+          },
+    ),
+  }
+
+  // La rutina se edita una sola vez: el Día 1, 2 o 3 canónico se replica en
+  // las cuatro semanas para que cualquier avance use siempre el mismo plan.
+  if (weekIndex === 0) plan = replicateCanonicalDays(plan)
+
+  return { ...state, plan }
+}
+
+function reducer(state, action) {
+  switch (action.type) {
+    case 'START_SESSION': {
+      if (state.session) return state
+      const week = getWeek(state)
+      const dayIndex = Math.round(
+        clamp(Number.isInteger(action.day) ? action.day : state.cursor.day, 0, 2),
+      )
+      const day = week?.days[dayIndex]
+      if (!day || !day.exercises.length) return state
+
+      return {
+        ...state,
+        session: {
+          startedAt: Date.now(),
+          month: state.cursor.month,
+          week: state.cursor.week,
+          day: dayIndex,
+          activeId: day.exercises[0].id,
+          returnId: null,
+          status: {},
+          snapshot: cloneDay(day),
+        },
+      }
+    }
+
+    case 'SELECT_EXERCISE': {
+      if (!state.session) return state
+      const exists = state.session.snapshot.exercises.some(
+        (exercise) => exercise.id === action.id,
+      )
+      if (!exists) return state
+
+      const { activeId, status } = state.session
+      // Recordar el ejercicio pendiente que estaba en el panel para poder volver.
+      const previousPending = activeId !== action.id && !status[activeId]
+      const returnId = previousPending
+        ? activeId
+        : status[action.id] === 'done'
+          ? state.session.returnId ?? null
+          : null
+
+      return {
+        ...state,
+        session: { ...state.session, activeId: action.id, returnId },
+      }
+    }
+
+    case 'COMPLETE_EXERCISE': {
+      if (!state.session) return state
+      const { snapshot } = state.session
+      const status = { ...state.session.status, [action.id]: 'done' }
+      const nextId =
+        nextPendingId(snapshot.exercises, status, action.id) ?? action.id
+
+      return {
+        ...state,
+        session: { ...state.session, status, activeId: nextId, returnId: null },
+      }
+    }
+
+    case 'UNMARK_EXERCISE': {
+      if (!state.session) return state
+      const status = { ...state.session.status }
+      delete status[action.id]
+      return {
+        ...state,
+        session: { ...state.session, status, activeId: action.id, returnId: null },
+      }
+    }
+
+    case 'SKIP_EXERCISE': {
+      if (!state.session) return state
+      const { snapshot } = state.session
+      const status = { ...state.session.status, [action.id]: 'skipped' }
+      const nextId =
+        nextPendingId(snapshot.exercises, status, action.id) ?? action.id
+
+      return {
+        ...state,
+        session: { ...state.session, status, activeId: nextId, returnId: null },
+      }
+    }
+
+    case 'RETURN_TO_ACTIVE': {
+      if (!state.session) return state
+      const { snapshot, status, returnId } = state.session
+      const returnable =
+        returnId && status[returnId] !== 'done' ? returnId : null
+      const nextId =
+        returnable ??
+        nextPendingId(snapshot.exercises, status, state.session.activeId)
+      if (!nextId) return state
+      return {
+        ...state,
+        session: { ...state.session, activeId: nextId, returnId: null },
+      }
+    }
+
+    case 'SET_WEIGHT': {
+      if (!action.key) return state
+      const parsed = Number(action.value)
+      if (!Number.isFinite(parsed)) return state
+      const value = roundTo(clamp(parsed, 0, 500), 2)
+      if (state.weights[action.key] === value) return state
+      return {
+        ...state,
+        weights: { ...state.weights, [action.key]: value },
+      }
+    }
+
+    case 'UPDATE_DAY_TITLE': {
+      if (state.session) return state
+      const title = String(action.title ?? '').trim().slice(0, 60)
+      if (!title) return state
+      return updateDay(state, action.weekId, action.dayId, (day) => ({
+        ...day,
+        title,
+        short: titleParts(title)[0].slice(0, 18),
+      }))
+    }
+
+    case 'ADD_EXERCISE': {
+      if (state.session) return state
+      const exercise = {
+        id: uid('ejercicio'),
+        key: slugify(action.exercise.name),
+        name: String(action.exercise.name ?? '').trim().slice(0, 80),
+        sets: Math.round(clamp(Number(action.exercise.sets) || 1, 1, 20)),
+        reps: String(action.exercise.reps ?? '10').trim().slice(0, 24) || '10',
+        baseWeight: roundTo(clamp(Number(action.exercise.weight) || 0, 0, 500), 2),
+        note: String(action.exercise.note ?? '').trim().slice(0, 160),
+      }
+      if (!exercise.name) return state
+
+      return {
+        ...updateDay(state, action.weekId, action.dayId, (day) => ({
+          ...day,
+          exercises: [...day.exercises, exercise],
+        })),
+        weights: {
+          ...state.weights,
+          [exercise.key]: exercise.baseWeight,
+        },
+      }
+    }
+
+    case 'UPDATE_EXERCISE': {
+      if (state.session) return state
+      return updateDay(state, action.weekId, action.dayId, (day) => ({
+        ...day,
+        exercises: day.exercises.map((exercise) =>
+          exercise.id !== action.exerciseId
+            ? exercise
+            : {
+                ...exercise,
+                name: String(action.patch.name ?? exercise.name).trim().slice(0, 80),
+                sets: Math.round(
+                  clamp(Number(action.patch.sets ?? exercise.sets) || 1, 1, 20),
+                ),
+                reps:
+                  String(action.patch.reps ?? exercise.reps).trim().slice(0, 24) ||
+                  exercise.reps,
+                note: String(action.patch.note ?? exercise.note).trim().slice(0, 160),
+              },
+        ),
+      }))
+    }
+
+    case 'DELETE_EXERCISE': {
+      if (state.session) return state
+      return updateDay(state, action.weekId, action.dayId, (day) => ({
+        ...day,
+        exercises: day.exercises.filter(
+          (exercise) => exercise.id !== action.exerciseId,
+        ),
+      }))
+    }
+
+    case 'MOVE_EXERCISE': {
+      if (state.session) return state
+      return updateDay(state, action.weekId, action.dayId, (day) => {
+        const index = day.exercises.findIndex(
+          (exercise) => exercise.id === action.exerciseId,
+        )
+        const target = index + action.direction
+        if (index < 0 || target < 0 || target >= day.exercises.length) return day
+        const exercises = [...day.exercises]
+        const [moved] = exercises.splice(index, 1)
+        exercises.splice(target, 0, moved)
+        return { ...day, exercises }
+      })
+    }
+
+    case 'SET_CURSOR': {
+      if (state.session) return state
+      const week = Math.round(clamp(Number(action.week), 0, state.plan.weeks.length - 1))
+      const day = Math.round(clamp(Number(action.day), 0, 2))
+      return { ...state, cursor: { ...state.cursor, week, day } }
+    }
+
+    case 'FINISH_SESSION': {
+      if (!state.session) return state
+      const { session } = state
+      const endedAt = Number(action.endedAt) || Date.now()
+      const stats = sessionStats(session)
+      const nextCursor = getNextCursor(state)
+
+      const historyEntry = {
+        id: uid('sesion'),
+        month: session.month,
+        week: session.week,
+        day: session.day,
+        dayTitle: session.snapshot.title,
+        startedAt: session.startedAt,
+        endedAt,
+        duration: Math.max(0, endedAt - session.startedAt),
+        total: stats.total,
+        done: stats.done,
+        skipped: stats.skipped,
+        exercises: session.snapshot.exercises.map((exercise) => ({
+          name: exercise.name,
+          sets: exercise.sets,
+          reps: exercise.reps,
+          weight: getEffectiveWeight(state, exercise),
+          status: session.status[exercise.id] ?? 'pending',
+        })),
+      }
+
+      return {
+        ...state,
+        session: null,
+        cursor: nextCursor,
+        history: [historyEntry, ...state.history].slice(0, 150),
+      }
+    }
+
+    case 'DISCARD_SESSION':
+      return { ...state, session: null }
+
+    case 'RESET_PLAN':
+      return {
+        ...state,
+        plan: createSeedPlan(),
+        weights: {},
+        cursor: { month: 1, week: 0, day: 0 },
+        session: null,
+        meta: { ...state.meta, seedVersion: SEED_VERSION },
+      }
+
+    case 'REPLACE_STATE':
+      return action.state
+
+    case 'MARK_EXPORTED':
+      return {
+        ...state,
+        meta: { ...state.meta, lastExportedAt: Number(action.at) || Date.now() },
+      }
+
+    default:
+      return state
+  }
+}
+
+export function StoreProvider({ children }) {
+  const [initial] = useState(() => loadState(createInitialState))
+  const [state, dispatch] = useReducer(reducer, initial.state)
+  const [storageError, setStorageError] = useState(initial.error)
+  const [startupNotice, setStartupNotice] = useState(
+    initial.recovered
+      ? 'No pudimos leer los datos guardados. Recuperamos una rutina de ejemplo y dejamos una copia del archivo dañado.'
+      : null,
+  )
+  const stateRef = useRef(state)
+  stateRef.current = state
+
+  useEffect(() => {
+    const result = saveState(state)
+    if (!result.ok) setStorageError(result.error)
+  }, [state])
+
+  useEffect(() => {
+    const flush = () => saveState(stateRef.current)
+    window.addEventListener('pagehide', flush)
+    return () => window.removeEventListener('pagehide', flush)
+  }, [])
+
+  const value = useMemo(
+    () => ({
+      state,
+      dispatch,
+      storageError,
+      startupNotice,
+      dismissStartupNotice: () => setStartupNotice(null),
+    }),
+    [state, storageError, startupNotice],
+  )
+
+  return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>
+}
+
+export function useStore() {
+  const context = useContext(StoreContext)
+  if (!context) throw new Error('useStore debe usarse dentro de StoreProvider.')
+  return context
+}
