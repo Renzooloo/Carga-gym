@@ -31,13 +31,13 @@ export function formatNumber(value) {
 
 export function formatWeight(value) {
   const weight = Number(value) || 0
-  return weight === 0 ? 'PC' : `${formatNumber(weight)} kg`
+  return weight === 0 ? '—' : `${formatNumber(weight)} kg`
 }
 
 export function weightParts(value) {
   const weight = Number(value) || 0
   return weight === 0
-    ? { number: 'PC', unit: '' }
+    ? { number: '—', unit: '' }
     : { number: formatNumber(weight), unit: 'kg' }
 }
 

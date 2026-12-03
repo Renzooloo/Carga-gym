@@ -180,6 +180,8 @@ export default function PlanScreen({ onOpenSession, onOpenRoutine }) {
                         day.exercises[index - 1]?.bloque?.trim() ?? ''
                       const showBlock =
                         Boolean(bloque) && bloque !== previousBloque
+                      const weight = getEffectiveWeight(state, exercise)
+                      const hasNote = Boolean(exercise.note)
 
                       return (
                         <Fragment key={exercise.id}>
@@ -188,35 +190,44 @@ export default function PlanScreen({ onOpenSession, onOpenRoutine }) {
                               <span>{bloque}</span>
                             </li>
                           )}
-                          <li>
+                          <li className="plan-ex">
                             <div className="plan-ex__main">
                               <span className="plan-ex__name">{exercise.name}</span>
-                              <button
-                                type="button"
-                                className={`plan-ex__note${
-                                  exercise.note ? ' has-note' : ''
-                                }`}
-                                onClick={() =>
-                                  setNoteTarget({
-                                    dayIndex,
-                                    exerciseIndex: index,
-                                    exercise,
-                                  })
-                                }
-                                aria-label={`${
-                                  exercise.note ? 'Editar' : 'Agregar'
-                                } nota de ${exercise.name}`}
-                              >
-                                <StickyNote size={11} aria-hidden="true" />
-                                <span>{exercise.note || 'Agregar nota'}</span>
-                              </button>
+                              <span className="plan-ex__sets">
+                                {exercise.sets} × {exercise.reps}
+                              </span>
+                              {hasNote && (
+                                <span className="plan-ex__note-preview">
+                                  {exercise.note}
+                                </span>
+                              )}
                             </div>
-                            <span className="plan-ex__meta">
-                              {exercise.sets} × {exercise.reps}
+                            <span
+                              className={`plan-ex__weight${
+                                weight > 0 ? '' : ' is-empty'
+                              }`}
+                            >
+                              {weight > 0 ? formatWeight(weight) : '—'}
                             </span>
-                            <span className="plan-ex__weight">
-                              {formatWeight(getEffectiveWeight(state, exercise))}
-                            </span>
+                            <button
+                              type="button"
+                              className={`plan-ex__note-icon${
+                                hasNote ? ' has-note' : ''
+                              }`}
+                              onClick={() =>
+                                setNoteTarget({
+                                  dayIndex,
+                                  exerciseIndex: index,
+                                  exercise,
+                                })
+                              }
+                              aria-label={`${
+                                hasNote ? 'Editar' : 'Agregar'
+                              } nota de ${exercise.name}`}
+                              title={hasNote ? exercise.note : 'Agregar nota'}
+                            >
+                              <StickyNote size={15} aria-hidden="true" />
+                            </button>
                           </li>
                         </Fragment>
                       )

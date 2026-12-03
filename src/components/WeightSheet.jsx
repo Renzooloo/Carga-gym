@@ -95,7 +95,7 @@ const WeightWheel = memo(
         <div className="weight-wheel__scroller" ref={scrollerRef} aria-hidden="true">
           {VALUES.map((value) => (
             <div className="weight-wheel__item" key={value}>
-              {value === 0 ? 'PC' : formatNumber(value)}
+              {value === 0 ? '—' : formatNumber(value)}
             </div>
           ))}
         </div>

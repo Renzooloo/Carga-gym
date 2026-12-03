@@ -454,7 +454,7 @@ export default function ResumenScreen() {
                   aria-expanded={pcOpen}
                 >
                   <Dumbbell size={17} aria-hidden="true" />
-                  <strong>Ejercicios sin carga (PC)</strong>
+                  <strong>Ejercicios sin carga</strong>
                   <span>
                     {pcItems.length} ejercicios · {pcSessions} sesiones
                   </span>

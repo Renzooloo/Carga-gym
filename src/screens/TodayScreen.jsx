@@ -1,5 +1,12 @@
 import { Fragment, useEffect, useState } from 'react'
-import { CalendarDays, CornerUpLeft, Play, StickyNote, Timer } from 'lucide-react'
+import {
+  CalendarDays,
+  Check,
+  CornerUpLeft,
+  Play,
+  StickyNote,
+  Timer,
+} from 'lucide-react'
 import ExerciseNoteSheet from '../components/ExerciseNoteSheet.jsx'
 import PlateRing from '../components/PlateRing.jsx'
 import ProgressPicker from '../components/ProgressPicker.jsx'
@@ -67,6 +74,16 @@ export default function TodayScreen({ onStart, onOpenRoutine }) {
   const progressPct = viewedStats.total
     ? Math.round((viewedStats.done / viewedStats.total) * 100)
     : 0
+
+  function exerciseStatus(exercise, index) {
+    if (viewedSession) return viewedSession.status[exercise.id] ?? 'pending'
+    return viewedHistory?.exercises?.[index]?.status ?? 'pending'
+  }
+
+  const firstPendingIndex =
+    day?.exercises.findIndex(
+      (exercise, index) => exerciseStatus(exercise, index) !== 'done',
+    ) ?? -1
 
   useEffect(() => {
     setViewDay(state.cursor.day)
@@ -323,6 +340,12 @@ export default function TodayScreen({ onStart, onOpenRoutine }) {
               const previousBloque =
                 day.exercises[index - 1]?.bloque?.trim() ?? ''
               const showBlock = Boolean(bloque) && bloque !== previousBloque
+              const status = exerciseStatus(exercise, index)
+              const isDone = status === 'done'
+              const isActive = viewedSession
+                ? viewedSession.activeId === exercise.id && !isDone
+                : firstPendingIndex === index && !isDone
+              const hasNote = Boolean(exercise.note)
 
               return (
                 <Fragment key={exercise.id}>
@@ -331,50 +354,58 @@ export default function TodayScreen({ onStart, onOpenRoutine }) {
                       <span>{bloque}</span>
                     </li>
                   )}
-                  <li className="preview__row">
+                  <li
+                    className={`preview__row${isActive ? ' is-active' : ''}${
+                      isDone ? ' is-done' : ''
+                    }`}
+                  >
                     <div className="preview__text">
-                      <span className="preview__name">{exercise.name}</span>
-                      <span className="preview__meta">
-                        {exercise.sets} × {exercise.reps}
+                      <span className="preview__name-line">
+                        {isDone && (
+                          <span className="preview__check" aria-label="Completado">
+                            <Check size={13} strokeWidth={3} aria-hidden="true" />
+                          </span>
+                        )}
+                        <span className="preview__name">{exercise.name}</span>
                       </span>
-                      {exercise.note ? (
-                        <button
-                          type="button"
-                          className="preview__note has-note"
-                          onClick={() =>
-                            setNoteTarget({
-                              dayIndex: safeViewDay,
-                              exerciseIndex: index,
-                              exercise,
-                            })
-                          }
-                          aria-label={`Editar nota de ${exercise.name}`}
+                      <span className="preview__meta">
+                        <span className="preview__sets">
+                          {exercise.sets} × {exercise.reps}
+                        </span>
+                        <span
+                          className={`preview__weight${
+                            weight > 0 ? '' : ' is-empty'
+                          }`}
                         >
-                          <StickyNote size={11} aria-hidden="true" />
-                          <span>{exercise.note}</span>
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          className="preview__note preview__note--empty"
-                          onClick={() =>
-                            setNoteTarget({
-                              dayIndex: safeViewDay,
-                              exerciseIndex: index,
-                              exercise,
-                            })
-                          }
-                          aria-label={`Agregar nota a ${exercise.name}`}
-                        >
-                          <StickyNote size={11} aria-hidden="true" />
-                          Agregar nota
-                        </button>
+                          {weightValue.number}
+                          {weightValue.unit && <small>{weightValue.unit}</small>}
+                        </span>
+                      </span>
+                      {hasNote && (
+                        <span className="preview__note-preview">
+                          {exercise.note}
+                        </span>
                       )}
                     </div>
-                    <span className="preview__weight">
-                      {weightValue.number}
-                      {weightValue.unit && <small>{weightValue.unit}</small>}
-                    </span>
+                    <button
+                      type="button"
+                      className={`preview__note-icon${
+                        hasNote ? ' has-note' : ''
+                      }`}
+                      onClick={() =>
+                        setNoteTarget({
+                          dayIndex: safeViewDay,
+                          exerciseIndex: index,
+                          exercise,
+                        })
+                      }
+                      aria-label={`${
+                        hasNote ? 'Editar' : 'Agregar'
+                      } nota de ${exercise.name}`}
+                      title={hasNote ? exercise.note : 'Agregar nota'}
+                    >
+                      <StickyNote size={15} aria-hidden="true" />
+                    </button>
                   </li>
                 </Fragment>
               )
