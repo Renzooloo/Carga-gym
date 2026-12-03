@@ -9,10 +9,21 @@ export const NAV_ITEMS = [
   { id: 'backup', label: 'Respaldo', icon: Archive },
 ]
 
-export function MobileHeader() {
+export function MobileHeader({ isAdmin = false, adminActive = false, onAdmin }) {
   return (
-    <header className="mobile-header">
+    <header className={`mobile-header${isAdmin ? ' mobile-header--admin' : ''}`}>
       <Brand />
+      {isAdmin && (
+        <button
+          type="button"
+          className={`admin-toggle${adminActive ? ' is-active' : ''}`}
+          onClick={onAdmin}
+          aria-label="Administrar"
+          aria-pressed={adminActive}
+        >
+          <ShieldCheck size={17} aria-hidden="true" />
+        </button>
+      )}
       <span className="mobile-header__date">{formatLongDate()}</span>
     </header>
   )
@@ -41,10 +52,33 @@ export function BottomNav({ view, onChange }) {
   )
 }
 
-export function Sidebar({ view, onChange, month, week }) {
+export function Sidebar({
+  view,
+  onChange,
+  month,
+  week,
+  isAdmin = false,
+  adminActive = false,
+  onAdmin,
+}) {
   return (
     <aside className="sidebar">
-      <Brand className="sidebar__brand" />
+      <div className="sidebar__head">
+        <Brand className="sidebar__brand" />
+        {isAdmin && (
+          <button
+            type="button"
+            className={`admin-toggle admin-toggle--dark${
+              adminActive ? ' is-active' : ''
+            }`}
+            onClick={onAdmin}
+            aria-label="Administrar"
+            aria-pressed={adminActive}
+          >
+            <ShieldCheck size={17} aria-hidden="true" />
+          </button>
+        )}
+      </div>
       <nav className="sidebar__nav" aria-label="Navegación principal">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon

@@ -3468,6 +3468,237 @@
   }
 }
 
+/* ---------- Administrador ---------- */
+.admin {
+  display: flex;
+  max-width: 1080px;
+  margin: 0 auto;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.admin__kicker {
+  display: block;
+  margin-bottom: 5px;
+  color: var(--ink-3);
+  font-family: var(--font-display);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.admin__head p {
+  max-width: 58ch;
+}
+
+.admin__loading {
+  padding: 18px 0;
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+.admin-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.admin-stat {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 13px 13px;
+  border: 1px solid var(--line-strong);
+  background: var(--chalk-raised);
+}
+
+.admin-stat__label {
+  color: var(--ink-3);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1.25;
+  text-transform: uppercase;
+}
+
+.admin-stat__value {
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-stat__sub {
+  color: var(--ink-3);
+  font-size: 10.5px;
+  line-height: 1.3;
+}
+
+.admin-users {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 20px;
+  border-top: 2px solid var(--ink);
+}
+
+.admin-users__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.admin-users__head h2 {
+  font-family: var(--font-display);
+  font-size: 27px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.admin-users__head p {
+  margin-top: 4px;
+  color: var(--ink-3);
+  font-size: 11.5px;
+}
+
+.admin-users__head > svg {
+  color: var(--ink-3);
+}
+
+.admin-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  background: var(--chalk-raised);
+  color: var(--ink-3);
+}
+
+.admin-search:focus-within {
+  border-color: var(--ink);
+}
+
+.admin-search input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  outline: none;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.admin-search input::placeholder {
+  color: var(--ink-3);
+}
+
+.admin-user-list {
+  border-top: 1px solid var(--line-strong);
+}
+
+.admin-user {
+  display: grid;
+  gap: 11px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.admin-user__identity {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+}
+
+.admin-user__icon {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  place-items: center;
+  border: 1px solid var(--line-strong);
+  color: var(--ink-2);
+}
+
+.admin-user__identity > div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.admin-user__identity strong {
+  overflow: hidden;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-user__identity > div span {
+  overflow: hidden;
+  color: var(--ink-3);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-user__meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+  padding-left: 44px;
+}
+
+.admin-user__meta > div {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.admin-user__meta dt {
+  color: var(--ink-3);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.admin-user__meta dd {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 720px) {
+  .admin-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .admin-user {
+    grid-template-columns: minmax(0, 1fr) minmax(280px, 1.1fr);
+    align-items: center;
+    gap: 18px;
+  }
+
+  .admin-user__meta {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding-left: 0;
+  }
+}
+
 @media (min-width: 900px) {
   .onboarding__inner {
     padding-top: 42px;

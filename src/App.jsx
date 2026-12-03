@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { RefreshCw, TriangleAlert, X } from 'lucide-react'
 import { useRegisterSW } from 'virtual:pwa-register/react'
+import AdminPanel from './components/AdminPanel.jsx'
 import Brand from './components/Brand.jsx'
 import { BottomNav, MobileHeader, Sidebar } from './components/Navigation.jsx'
 import OnboardingRoutineScreen from './components/OnboardingRoutineScreen.jsx'
@@ -13,7 +14,10 @@ import ResumenScreen from './screens/ResumenScreen.jsx'
 import TodayScreen from './screens/TodayScreen.jsx'
 import WorkoutScreen from './screens/WorkoutScreen.jsx'
 import { buildSessionSummary, useStore } from './state/store.jsx'
+import { pingAnonymousDevice } from './lib/supabase.js'
 import { useInstallPrompt } from './lib/useInstallPrompt.js'
+
+const ADMIN_EMAIL = 'renzomasciangelo1332@gmail.com'
 
 export default function App() {
   const {
@@ -33,6 +37,10 @@ export default function App() {
   const [summary, setSummary] = useState(null)
   const [updateDismissed, setUpdateDismissed] = useState(false)
   const [routineOpen, setRoutineOpen] = useState(false)
+  const [adminReturnView, setAdminReturnView] = useState('today')
+
+  const isAdmin =
+    Boolean(user?.id) && user?.email?.toLowerCase() === ADMIN_EMAIL
 
   const {
     needRefresh: [needRefresh],
@@ -48,9 +56,28 @@ export default function App() {
     if (!state.session && workoutOpen) setWorkoutOpen(false)
   }, [state.session, workoutOpen])
 
+  useEffect(() => {
+    if (authLoading) return
+    void pingAnonymousDevice(Boolean(user))
+  }, [authLoading, user?.id])
+
+  useEffect(() => {
+    if (!isAdmin && view === 'admin') setView('today')
+  }, [isAdmin, view])
+
   function changeView(nextView) {
     setView(nextView)
     window.scrollTo({ top: 0, behavior: 'instant' })
+  }
+
+  function toggleAdmin() {
+    if (!isAdmin) return
+    if (view === 'admin') {
+      changeView(adminReturnView)
+      return
+    }
+    setAdminReturnView(view)
+    changeView('admin')
   }
 
   function handleStart(dayIndex) {
@@ -124,10 +151,19 @@ export default function App() {
         onChange={changeView}
         month={state.cursor.month}
         week={state.cursor.week + 1}
+        isAdmin={isAdmin}
+        adminActive={view === 'admin'}
+        onAdmin={toggleAdmin}
       />
 
       <div className="shell__content">
-        {!workoutOpen && <MobileHeader />}
+        {!workoutOpen && (
+          <MobileHeader
+            isAdmin={isAdmin}
+            adminActive={view === 'admin'}
+            onAdmin={toggleAdmin}
+          />
+        )}
 
         {(startupNotice || storageError) && !workoutOpen && (
           <div className="app-banner" role="alert">
@@ -158,6 +194,7 @@ export default function App() {
             />
           )}
           {view === 'backup' && <BackupScreen install={install} />}
+          {view === 'admin' && isAdmin && <AdminPanel />}
         </main>
 
         {!workoutOpen && <BottomNav view={view} onChange={changeView} />}

@@ -13,7 +13,8 @@
 
 .view--plan,
 .view--backup,
-.view--resumen {
+.view--resumen,
+.view--admin {
   max-width: 1080px;
   margin: 0 auto;
   padding: 24px 20px 48px;
@@ -59,6 +60,53 @@
   font-weight: 500;
   text-align: right;
   line-height: 1.25;
+}
+
+.mobile-header--admin {
+  gap: 8px;
+}
+
+.mobile-header--admin .mobile-header__date {
+  max-width: 38%;
+}
+
+.admin-toggle {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  place-items: center;
+  border: 1px solid var(--line-strong);
+  background: var(--chalk-raised);
+  color: var(--ink-2);
+}
+
+.admin-toggle:hover {
+  border-color: var(--ink);
+}
+
+.admin-toggle.is-active {
+  border-color: var(--ink);
+  background: var(--yellow);
+  box-shadow: 0 2px 0 var(--ink);
+  color: var(--ink);
+}
+
+.admin-toggle--dark {
+  border-color: var(--line-dark-strong);
+  background: transparent;
+  color: var(--chalk-soft);
+}
+
+.admin-toggle--dark:hover {
+  border-color: var(--chalk-soft);
+}
+
+.admin-toggle--dark.is-active {
+  border-color: var(--yellow);
+  background: var(--yellow);
+  box-shadow: none;
+  color: var(--ink);
 }
 
 .sidebar {
@@ -246,8 +294,16 @@
     border-right: 1px solid var(--pine-3);
   }
 
-  .sidebar__brand {
+  .sidebar__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
     padding: 0 10px;
+  }
+
+  .sidebar__head .sidebar__brand {
+    padding: 0;
   }
 
   .sidebar__nav {
@@ -333,7 +389,8 @@
 
   .view--plan,
   .view--backup,
-  .view--resumen {
+  .view--resumen,
+  .view--admin {
     padding: 42px 48px 80px;
   }
 
