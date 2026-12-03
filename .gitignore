@@ -20,3 +20,5 @@ Thumbs.db
 !.vscode/extensions.json
 
 .env.local
+
+.env.local
