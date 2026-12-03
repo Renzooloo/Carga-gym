@@ -6,6 +6,9 @@ import Brand from './components/Brand.jsx'
 import CycleCompletedModal from './components/CycleCompletedModal.jsx'
 import ImportRoutineModal from './components/ImportRoutineModal.jsx'
 import { BottomNav, MobileHeader, Sidebar } from './components/Navigation.jsx'
+import OnboardingTourModal, {
+  hasCompletedTour,
+} from './components/OnboardingTourModal.jsx'
 import SummarySheet from './components/SummarySheet.jsx'
 import { useToast } from './components/Toast.jsx'
 import WelcomeScreen from './components/WelcomeScreen.jsx'
@@ -30,6 +33,7 @@ export default function App() {
     user,
     guest,
     authLoading,
+    signOut,
   } = useStore()
   const { toast } = useToast()
   const install = useInstallPrompt()
@@ -40,9 +44,18 @@ export default function App() {
   const [routineOpen, setRoutineOpen] = useState(false)
   const [planEditRequest, setPlanEditRequest] = useState(null)
   const [adminReturnView, setAdminReturnView] = useState('today')
+  const [tourOpen, setTourOpen] = useState(false)
 
   const isAdmin =
     Boolean(user?.id) && user?.email?.toLowerCase() === ADMIN_EMAIL
+
+  const planDays = state.plan.weeks[0]?.days ?? []
+  const isBrandNew =
+    planDays.length === 0 &&
+    state.history.length === 0 &&
+    !state.archivedRoutine
+  const navLocked = isBrandNew
+  const activeView = navLocked ? 'today' : view
 
   const {
     needRefresh: [needRefresh],
@@ -127,6 +140,11 @@ export default function App() {
   }
 
   function handleImportRoutine(days, start = {}) {
+    const firstRoutine =
+      planDays.length === 0 &&
+      state.history.length === 0 &&
+      !state.archivedRoutine
+
     dispatch({
       type: 'REPLACE_ROUTINE',
       days,
@@ -136,11 +154,14 @@ export default function App() {
     setRoutineOpen(false)
     setView('today')
     toast('Rutina cargada. ¡A entrenar!')
+    if (firstRoutine && !hasCompletedTour()) setTourOpen(true)
   }
 
   function handleCreateManualRoutine() {
     const days = state.plan.weeks[0]?.days ?? []
     const hasDays = days.length > 0
+    const firstRoutine =
+      !hasDays && state.history.length === 0 && !state.archivedRoutine
     const targetDayId = hasDays
       ? days[Math.min(state.cursor.day, days.length - 1)]?.id ?? days[0].id
       : 'semana-1-dia-1'
@@ -156,7 +177,13 @@ export default function App() {
 
     setRoutineOpen(false)
     setView('plan')
-    setPlanEditRequest({ dayId: targetDayId, at: Date.now() })
+
+    if (firstRoutine && !hasCompletedTour()) {
+      setTourOpen(true)
+    } else {
+      setPlanEditRequest({ dayId: targetDayId, at: Date.now() })
+    }
+
     toast(
       hasDays
         ? 'Abrimos Plan para que edites tu rutina.'
@@ -187,20 +214,22 @@ export default function App() {
   }
 
   return (
-    <div className="shell">
+    <div className={`shell${navLocked ? ' shell--locked' : ''}`}>
       <a href="#main" className="skip-link">
         Saltar al contenido
       </a>
 
-      <Sidebar
-        view={view}
-        onChange={changeView}
-        month={state.cursor.month}
-        week={state.cursor.week + 1}
-        isAdmin={isAdmin}
-        adminActive={view === 'admin'}
-        onAdmin={toggleAdmin}
-      />
+      {!navLocked && (
+        <Sidebar
+          view={view}
+          onChange={changeView}
+          month={state.cursor.month}
+          week={state.cursor.week + 1}
+          isAdmin={isAdmin}
+          adminActive={view === 'admin'}
+          onAdmin={toggleAdmin}
+        />
+      )}
 
       <div className="shell__content">
         {!workoutOpen && (
@@ -208,6 +237,8 @@ export default function App() {
             isAdmin={isAdmin}
             adminActive={view === 'admin'}
             onAdmin={toggleAdmin}
+            locked={navLocked}
+            onSignOut={() => void signOut()}
           />
         )}
 
@@ -225,16 +256,21 @@ export default function App() {
           </div>
         )}
 
-        <main id="main" className={`view view--${view}`}>
-          {view === 'today' && (
+        <main
+          id="main"
+          className={`view view--${activeView}${
+            navLocked ? ' view--locked' : ''
+          }`}
+        >
+          {activeView === 'today' && (
             <TodayScreen
               onStart={handleStart}
               onOpenRoutine={() => setRoutineOpen(true)}
               onCreateManual={handleCreateManualRoutine}
             />
           )}
-          {view === 'resumen' && <ResumenScreen />}
-          {view === 'plan' && (
+          {activeView === 'resumen' && <ResumenScreen />}
+          {activeView === 'plan' && (
             <PlanScreen
               onOpenSession={() => setWorkoutOpen(true)}
               onOpenRoutine={() => setRoutineOpen(true)}
@@ -243,13 +279,15 @@ export default function App() {
               onEditRequestHandled={() => setPlanEditRequest(null)}
             />
           )}
-          {view === 'backup' && (
+          {activeView === 'backup' && (
             <BackupScreen install={install} onCreateManual={handleCreateManualRoutine} />
           )}
-          {view === 'admin' && isAdmin && <AdminPanel />}
+          {activeView === 'admin' && isAdmin && <AdminPanel />}
         </main>
 
-        {!workoutOpen && <BottomNav view={view} onChange={changeView} />}
+        {!workoutOpen && !navLocked && (
+          <BottomNav view={view} onChange={changeView} />
+        )}
       </div>
 
       {workoutOpen && state.session && (
@@ -276,6 +314,10 @@ export default function App() {
           onConfirm={handleImportRoutine}
           onCreateManual={handleCreateManualRoutine}
         />
+      )}
+
+      {tourOpen && (
+        <OnboardingTourModal open onClose={() => setTourOpen(false)} />
       )}
 
       {state.cycleCompletedPrompt &&

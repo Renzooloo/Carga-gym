@@ -11,6 +11,17 @@
   width: 100%;
 }
 
+.shell--locked .shell__content {
+  padding-bottom: 0;
+}
+
+.view--locked {
+  display: grid;
+  min-height: calc(100dvh - 57px);
+  padding: 24px 20px;
+  place-items: center;
+}
+
 .view--plan,
 .view--backup,
 .view--resumen,
@@ -68,6 +79,24 @@
 
 .mobile-header--admin .mobile-header__date {
   max-width: 38%;
+}
+
+.mobile-header__signout {
+  display: inline-flex;
+  min-height: 38px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border: 1px solid var(--line-strong);
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.mobile-header__signout:hover {
+  border-color: var(--ink);
+  color: var(--ink);
 }
 
 .admin-toggle {
@@ -271,8 +300,17 @@
     padding-bottom: 0;
   }
 
+  .shell--locked .shell__content {
+    margin-left: 0;
+    padding-bottom: 0;
+  }
+
   .mobile-header {
     display: none;
+  }
+
+  .mobile-header.mobile-header--locked {
+    display: flex;
   }
 
   .bottom-nav {

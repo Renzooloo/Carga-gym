@@ -4248,3 +4248,130 @@
     padding-left: 28px;
   }
 }
+
+/* ---------- Inicio bloqueado ---------- */
+.empty-routine--start {
+  width: 100%;
+  max-width: 540px;
+  margin: 0;
+  padding: 34px 24px;
+  background: var(--chalk-raised);
+  border: 1px solid var(--line-strong);
+  box-shadow: none;
+}
+
+.empty-routine--start h1 {
+  max-width: 16ch;
+  font-size: clamp(2.6rem, 10vw, 4.2rem);
+}
+
+.empty-routine__actions .btn--ghost {
+  border-width: 1px;
+}
+
+.empty-routine--start .empty-routine__restore {
+  max-width: 100%;
+  margin-top: 16px;
+  line-height: 1.35;
+  text-align: center;
+}
+
+.backup__guide {
+  margin-top: 12px;
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
+/* ---------- Guía rápida ---------- */
+.tour-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 210;
+  display: grid;
+  padding: 16px;
+  place-items: center;
+  background: rgba(7, 19, 15, 0.82);
+}
+
+.tour-modal {
+  width: 100%;
+  max-width: 440px;
+  padding: 22px;
+  border: 1px solid var(--yellow);
+  background: #18221d;
+  color: #f5f2eb;
+}
+
+.tour-modal__kicker {
+  color: var(--yellow);
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.tour-modal__bars {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.tour-modal__bar {
+  height: 4px;
+  border: 1px solid rgba(245, 242, 235, 0.24);
+  background: rgba(245, 242, 235, 0.14);
+}
+
+.tour-modal__bar.is-active {
+  border-color: var(--yellow);
+  background: var(--yellow);
+}
+
+.tour-modal__body {
+  min-height: 150px;
+  margin-top: 24px;
+}
+
+.tour-modal__title {
+  color: #f5f2eb;
+  font-family: var(--font-display);
+  font-size: clamp(2.4rem, 10vw, 3.4rem);
+  font-weight: 800;
+  line-height: 0.9;
+  letter-spacing: -0.02em;
+}
+
+.tour-modal__copy {
+  margin-top: 12px;
+  color: rgba(245, 242, 235, 0.74);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.tour-modal__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 24px;
+}
+
+.tour-modal__actions .btn {
+  border-width: 1px;
+  box-shadow: none;
+}
+
+.tour-modal__skip {
+  align-self: center;
+  min-height: 40px;
+  color: rgba(245, 242, 235, 0.62);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.tour-modal__skip:hover {
+  color: #f5f2eb;
+}

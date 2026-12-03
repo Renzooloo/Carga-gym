@@ -1,4 +1,11 @@
-import { Archive, ChartColumn, House, ListChecks, ShieldCheck } from 'lucide-react'
+import {
+  Archive,
+  ChartColumn,
+  House,
+  ListChecks,
+  LogOut,
+  ShieldCheck,
+} from 'lucide-react'
 import Brand from './Brand.jsx'
 import { formatLongDate } from '../lib/format.js'
 
@@ -9,22 +16,45 @@ export const NAV_ITEMS = [
   { id: 'backup', label: 'Respaldo', icon: Archive },
 ]
 
-export function MobileHeader({ isAdmin = false, adminActive = false, onAdmin }) {
+export function MobileHeader({
+  isAdmin = false,
+  adminActive = false,
+  onAdmin,
+  locked = false,
+  onSignOut,
+}) {
   return (
-    <header className={`mobile-header${isAdmin ? ' mobile-header--admin' : ''}`}>
+    <header
+      className={`mobile-header${isAdmin ? ' mobile-header--admin' : ''}${
+        locked ? ' mobile-header--locked' : ''
+      }`}
+    >
       <Brand />
-      {isAdmin && (
+      {locked ? (
         <button
           type="button"
-          className={`admin-toggle${adminActive ? ' is-active' : ''}`}
-          onClick={onAdmin}
-          aria-label="Administrar"
-          aria-pressed={adminActive}
+          className="mobile-header__signout"
+          onClick={onSignOut}
         >
-          <ShieldCheck size={17} aria-hidden="true" />
+          <LogOut size={15} aria-hidden="true" />
+          Cerrar sesión
         </button>
+      ) : (
+        <>
+          {isAdmin && (
+            <button
+              type="button"
+              className={`admin-toggle${adminActive ? ' is-active' : ''}`}
+              onClick={onAdmin}
+              aria-label="Administrar"
+              aria-pressed={adminActive}
+            >
+              <ShieldCheck size={17} aria-hidden="true" />
+            </button>
+          )}
+          <span className="mobile-header__date">{formatLongDate()}</span>
+        </>
       )}
-      <span className="mobile-header__date">{formatLongDate()}</span>
     </header>
   )
 }

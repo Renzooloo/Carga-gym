@@ -1,13 +1,42 @@
-import { ArchiveRestore, PenLine, Sparkles } from 'lucide-react'
+import { useRef } from 'react'
+import { ArchiveRestore, PenLine, Sparkles, Upload } from 'lucide-react'
+import { readFileAsText } from '../lib/backup.js'
+import { parseBackupText } from '../lib/schema.js'
 import { useStore } from '../state/store.jsx'
+import { useToast } from './Toast.jsx'
 
 export default function EmptyRoutineState({ onOpenImport, onCreateManual }) {
   const { state, dispatch } = useStore()
+  const { toast } = useToast()
+  const fileRef = useRef(null)
   const archived = state.archivedRoutine
   const isNewUser = state.history.length === 0 && !archived
 
+  async function handleRestoreFile(event) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+
+    try {
+      const text = await readFileAsText(file)
+      const parsed = parseBackupText(text)
+      dispatch({ type: 'REPLACE_STATE', state: parsed.state })
+      toast('Respaldo restaurado. Tu rutina y tu historial están de vuelta.')
+    } catch (error) {
+      toast(
+        error instanceof Error
+          ? error.message
+          : 'No pudimos leer ese archivo. Verificá que sea un respaldo de CARGA.',
+        { tone: 'error' },
+      )
+    }
+  }
+
   return (
-    <section className="empty-routine" aria-labelledby="empty-routine-title">
+    <section
+      className={`empty-routine${isNewUser ? ' empty-routine--start' : ''}`}
+      aria-labelledby="empty-routine-title"
+    >
       <span className="empty-routine__kicker">
         {isNewUser ? 'Primer paso' : 'Sin rutina activa'}
       </span>
@@ -15,8 +44,9 @@ export default function EmptyRoutineState({ onOpenImport, onCreateManual }) {
         {isNewUser ? 'Empezá tu entrenamiento' : 'Prepará tu próxima rutina'}
       </h1>
       <p>
-        Podés generar una rutina con inteligencia artificial, pegar una que te
-        haya pasado tu profe o armarla ejercicio por ejercicio.
+        {isNewUser
+          ? 'Cargá tu rutina con inteligencia artificial o armala ejercicio por ejercicio para empezar a registrar tus pesos.'
+          : 'Terminaste tu bloque. Mientras esperás la rutina nueva, podés revisar tus estadísticas en Resumen o cargar la próxima.'}
       </p>
 
       <div className="empty-routine__actions">
@@ -34,7 +64,7 @@ export default function EmptyRoutineState({ onOpenImport, onCreateManual }) {
           onClick={() => onCreateManual?.()}
         >
           <PenLine size={19} aria-hidden="true" />
-          Crear manualmente desde cero
+          Crear rutina manualmente
         </button>
       </div>
 
@@ -47,6 +77,27 @@ export default function EmptyRoutineState({ onOpenImport, onCreateManual }) {
           <ArchiveRestore size={16} aria-hidden="true" />
           ¿Tocaste sin querer? Restaurar la rutina anterior
         </button>
+      )}
+
+      {!archived && (
+        <>
+          <button
+            type="button"
+            className="text-button empty-routine__restore"
+            onClick={() => fileRef.current?.click()}
+          >
+            <Upload size={15} aria-hidden="true" />
+            ¿Tenés un archivo de respaldo? Restaurar copia
+          </button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept=".json,application/json"
+            className="sr-only"
+            onChange={handleRestoreFile}
+            tabIndex={-1}
+          />
+        </>
       )}
     </section>
   )

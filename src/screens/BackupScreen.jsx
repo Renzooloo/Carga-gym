@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import {
+  BookOpen,
   CheckCircle2,
   CircleAlert,
   Cloud,
@@ -18,6 +19,7 @@ import {
   UserRound,
 } from 'lucide-react'
 import ImportRoutineModal from '../components/ImportRoutineModal.jsx'
+import OnboardingTourModal from '../components/OnboardingTourModal.jsx'
 import Sheet from '../components/Sheet.jsx'
 import { useToast } from '../components/Toast.jsx'
 import { downloadBackup, readFileAsText } from '../lib/backup.js'
@@ -48,6 +50,7 @@ export default function BackupScreen({ install, onCreateManual }) {
   const [importError, setImportError] = useState('')
   const [pendingImport, setPendingImport] = useState(null)
   const [routineOpen, setRoutineOpen] = useState(false)
+  const [tourOpen, setTourOpen] = useState(false)
   const [authBusy, setAuthBusy] = useState(false)
   const [syncing, setSyncing] = useState(false)
   const summary = summarizeState(state)
@@ -168,6 +171,15 @@ export default function BackupScreen({ install, onCreateManual }) {
           <p>Tu cuenta y una copia de tus datos, siempre a mano.</p>
         </div>
       </header>
+
+      <button
+        type="button"
+        className="text-button backup__guide"
+        onClick={() => setTourOpen(true)}
+      >
+        <BookOpen size={16} aria-hidden="true" />
+        Ver guía rápida
+      </button>
 
       <section
         className="backup-card backup-card--account"
@@ -460,6 +472,11 @@ export default function BackupScreen({ install, onCreateManual }) {
           onCreateManual={handleManualRoutine}
         />
       )}
+
+      <OnboardingTourModal
+        open={tourOpen}
+        onClose={() => setTourOpen(false)}
+      />
     </div>
   )
 }
