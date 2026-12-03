@@ -36,7 +36,7 @@ export default function PlateRing({
             cy="60"
             r={radius}
             fill="none"
-            stroke={completed.has(index) ? 'var(--cobalt)' : 'transparent'}
+            stroke={completed.has(index) ? 'var(--yellow)' : 'transparent'}
             strokeWidth="10"
             strokeLinecap="butt"
             strokeDasharray={`${dash} ${circumference - dash}`}

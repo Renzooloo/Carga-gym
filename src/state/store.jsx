@@ -441,6 +441,7 @@ function reducer(state, action) {
         done: stats.done,
         skipped: stats.skipped,
         exercises: session.snapshot.exercises.map((exercise) => ({
+          key: exercise.key || slugify(exercise.name),
           name: exercise.name,
           sets: exercise.sets,
           reps: exercise.reps,

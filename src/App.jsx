@@ -6,6 +6,7 @@ import SummarySheet from './components/SummarySheet.jsx'
 import { useToast } from './components/Toast.jsx'
 import BackupScreen from './screens/BackupScreen.jsx'
 import PlanScreen from './screens/PlanScreen.jsx'
+import ResumenScreen from './screens/ResumenScreen.jsx'
 import TodayScreen from './screens/TodayScreen.jsx'
 import WorkoutScreen from './screens/WorkoutScreen.jsx'
 import { buildSessionSummary, useStore } from './state/store.jsx'
@@ -110,6 +111,7 @@ export default function App() {
 
         <main id="main" className={`view view--${view}`}>
           {view === 'today' && <TodayScreen onStart={handleStart} />}
+          {view === 'resumen' && <ResumenScreen />}
           {view === 'plan' && (
             <PlanScreen onOpenSession={() => setWorkoutOpen(true)} />
           )}

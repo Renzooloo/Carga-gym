@@ -12,7 +12,8 @@
 }
 
 .view--plan,
-.view--backup {
+.view--backup,
+.view--resumen {
   max-width: 1080px;
   margin: 0 auto;
   padding: 24px 20px 48px;
@@ -71,7 +72,7 @@
   left: 0;
   z-index: 40;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   height: var(--nav-total);
   padding-bottom: var(--safe-bottom);
   background: var(--chalk);
@@ -331,7 +332,8 @@
   }
 
   .view--plan,
-  .view--backup {
+  .view--backup,
+  .view--resumen {
     padding: 42px 48px 80px;
   }
 

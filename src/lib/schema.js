@@ -122,6 +122,7 @@ function normalizeHistoryEntry(raw) {
     skipped,
     exercises: Array.isArray(raw.exercises)
       ? raw.exercises.slice(0, 50).map((exercise) => ({
+          key: text(exercise?.key, 80) || slugify(text(exercise?.name, 80)),
           name: text(exercise?.name, 80),
           sets: Math.round(number(exercise?.sets, 0, 0, 20)),
           reps: text(exercise?.reps, 24),
