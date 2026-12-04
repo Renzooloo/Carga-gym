@@ -454,7 +454,7 @@ export default function TodayScreen({
                       {hasNote && isActive && (
                         <ExerciseNoteInline
                           note={exercise.note}
-                          tone="dark"
+                          tone="light"
                           className="preview__note-inline"
                         />
                       )}
