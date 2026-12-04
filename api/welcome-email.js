@@ -1,4 +1,5 @@
 import nodemailer from 'nodemailer';
+import { createClient } from '@supabase/supabase-js';
 
 const SITE_URL = 'https://cargagym.vercel.app';
 const LOGO_URL = `${SITE_URL}/pwa-512x512.png`;
@@ -126,21 +127,83 @@ function buildText(saludo) {
   ].join('\n');
 }
 
+function userDisplayName(user) {
+  return (
+    user?.user_metadata?.full_name ||
+    user?.user_metadata?.name ||
+    user?.email?.split('@')[0] ||
+    ''
+  );
+}
+
+async function verifySupabaseToken(token) {
+  const url = process.env.VITE_SUPABASE_URL;
+  const anonKey = process.env.VITE_SUPABASE_ANON_KEY;
+  if (!token || !url || !anonKey) return null;
+
+  const client = createClient(url, anonKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data, error } = await client.auth.getUser(token);
+  if (error) {
+    console.error('welcome-email: token de Supabase inválido:', error.message);
+    return null;
+  }
+  return data?.user ?? null;
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
     return res.status(405).json({ error: 'Method Not Allowed' });
   }
 
+  const body = parseBody(req.body);
+  const authHeader = String(req.headers.authorization ?? '');
+  const bearerToken = authHeader.startsWith('Bearer ')
+    ? authHeader.slice(7).trim()
+    : '';
   const secret = req.headers['x-webhook-secret'];
-  if (!process.env.WEBHOOK_SECRET || secret !== process.env.WEBHOOK_SECRET) {
-    return res.status(401).json({ error: 'Unauthorized' });
+  const hasValidSecret = Boolean(
+    process.env.WEBHOOK_SECRET && secret === process.env.WEBHOOK_SECRET,
+  );
+
+  let email = '';
+  let name = '';
+
+  if (bearerToken) {
+    const user = await verifySupabaseToken(bearerToken);
+    if (user?.email) {
+      email = user.email;
+      name = userDisplayName(user);
+    }
   }
 
-  const { email, name } = parseBody(req.body);
+  // El webhook manual sigue funcionando con el secreto y los datos del body.
+  if (!email && hasValidSecret) {
+    email = typeof body.email === 'string' ? body.email : '';
+    name = typeof body.name === 'string' ? body.name : '';
+  }
 
-  if (!email || typeof email !== 'string') {
-    return res.status(400).json({ error: 'El campo email es obligatorio' });
+  if (!email) {
+    const missingEnv = [];
+    if (!process.env.VITE_SUPABASE_URL) missingEnv.push('VITE_SUPABASE_URL');
+    if (!process.env.VITE_SUPABASE_ANON_KEY) missingEnv.push('VITE_SUPABASE_ANON_KEY');
+    if (!process.env.SMTP_USER) missingEnv.push('SMTP_USER');
+    if (!process.env.SMTP_PASS) missingEnv.push('SMTP_PASS');
+    if (missingEnv.length) {
+      console.error(
+        'welcome-email: faltan variables de entorno:',
+        missingEnv.join(', '),
+      );
+    }
+    return res.status(401).json({
+      error: 'Unauthorized',
+      detail: bearerToken
+        ? 'El token Bearer no corresponde a un usuario válido.'
+        : 'Se requiere Authorization: Bearer <token> o x-webhook-secret válido.',
+      missingEnv,
+    });
   }
 
   const saludo = firstName(name);
@@ -151,10 +214,21 @@ export default async function handler(req, res) {
       user: process.env.SMTP_USER,
       pass: process.env.SMTP_PASS,
     },
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 20000,
+  });
+
+  console.log('welcome-email: enviando bienvenida', {
+    to: email,
+    name: saludo || '(sin nombre)',
+    auth: bearerToken ? 'bearer' : 'webhook-secret',
+    smtpUserConfigured: Boolean(process.env.SMTP_USER),
+    smtpPassConfigured: Boolean(process.env.SMTP_PASS),
   });
 
   try {
-    await transporter.sendMail({
+    const info = await transporter.sendMail({
       from: `"CARGA" <${process.env.SMTP_USER}>`,
       to: email,
       subject: 'Bienvenido a CARGA — Tu rutina lista para entrenar',
@@ -162,9 +236,28 @@ export default async function handler(req, res) {
       html: buildHtml(saludo),
     });
 
-    return res.status(200).json({ ok: true });
+    console.log('welcome-email: enviado', {
+      to: email,
+      messageId: info?.messageId,
+      response: info?.response,
+    });
+
+    return res.status(200).json({ ok: true, to: email });
   } catch (error) {
-    console.error('welcome-email error:', error);
-    return res.status(500).json({ error: 'No se pudo enviar el correo' });
+    console.error('welcome-email: falló el envío con nodemailer', {
+      to: email,
+      message: error?.message,
+      code: error?.code,
+      command: error?.command,
+      response: error?.response,
+      stack: error?.stack,
+    });
+    return res.status(500).json({
+      error: 'No se pudo enviar el correo',
+      detail: error?.message ?? String(error),
+      code: error?.code ?? null,
+      command: error?.command ?? null,
+      response: error?.response ?? null,
+    });
   }
 }

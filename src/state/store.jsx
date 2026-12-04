@@ -1343,6 +1343,7 @@ export function StoreProvider({ children }) {
   const sessionRef = useRef(session)
   sessionRef.current = session
   const reconciledRef = useRef(null)
+  const welcomeEmailRef = useRef(new Set())
   const skipSyncRef = useRef(false)
   const syncTimerRef = useRef(null)
   const mountedRef = useRef(true)
@@ -1379,6 +1380,70 @@ export function StoreProvider({ children }) {
       listener.subscription.unsubscribe()
     }
   }, [])
+
+  // Mail de bienvenida: solo para cuentas creadas hace menos de 10 minutos y
+  // una única vez por usuario (se marca en user_metadata al enviarse).
+  useEffect(() => {
+    const user = session?.user
+    const token = session?.access_token
+    if (!user || !token) return undefined
+    if (user.user_metadata?.welcome_email_sent === true) return undefined
+    if (welcomeEmailRef.current.has(user.id)) return undefined
+
+    const createdAt = new Date(user.created_at).getTime()
+    const isNewAccount =
+      Number.isFinite(createdAt) && Date.now() - createdAt < 10 * 60 * 1000
+    if (!isNewAccount) return undefined
+
+    welcomeEmailRef.current.add(user.id)
+    let cancelled = false
+
+    async function sendWelcomeEmail() {
+      try {
+        const response = await fetch('/api/welcome-email', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+        })
+
+        if (!response.ok) {
+          const detail = await response.text().catch(() => '')
+          console.error(
+            'No pudimos enviar el mail de bienvenida:',
+            response.status,
+            detail,
+          )
+          // Permite reintentar en la próxima sesión si fue un fallo temporal.
+          welcomeEmailRef.current.delete(user.id)
+          return
+        }
+
+        const { error } = await supabase.auth.updateUser({
+          data: { welcome_email_sent: true },
+        })
+        if (error) {
+          console.error(
+            'Mail de bienvenida enviado pero no se pudo marcar en Supabase:',
+            error.message,
+          )
+          return
+        }
+        if (!cancelled) {
+          console.log('Mail de bienvenida enviado a', user.email)
+        }
+      } catch (error) {
+        console.error('Error de red al enviar el mail de bienvenida:', error)
+        welcomeEmailRef.current.delete(user.id)
+      }
+    }
+
+    sendWelcomeEmail()
+    return () => {
+      cancelled = true
+    }
+  }, [session])
 
   useEffect(() => {
     const result = saveState(state)
