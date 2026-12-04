@@ -1,6 +1,7 @@
 import nodemailer from 'nodemailer';
 
 const SITE_URL = 'https://cargagym.vercel.app';
+const LOGO_URL = `${SITE_URL}/pwa-512x512.png`;
 
 const COLORS = {
   pino: '#18221D',
@@ -55,26 +56,34 @@ function buildHtml(saludo) {
           <!-- Header -->
           <tr>
             <td style="background-color:${pino};padding:36px 40px;text-align:center;">
-              <div style="font-size:13px;letter-spacing:6px;text-transform:uppercase;color:${amarillo};font-weight:700;">CARGA</div>
+              <img src="${LOGO_URL}" width="44" height="44" alt="CARGA" style="display:block;margin:0 auto 14px auto;border:0;outline:none;text-decoration:none;" />
+              <div style="font-size:14px;letter-spacing:6px;text-transform:uppercase;color:${tiza};font-weight:800;">CARGA</div>
               <div style="margin-top:14px;height:3px;width:44px;background-color:${amarillo};margin-left:auto;margin-right:auto;"></div>
             </td>
           </tr>
           <!-- Body -->
           <tr>
             <td style="padding:44px 40px 36px 40px;">
-              <p style="margin:0 0 18px 0;font-size:12px;letter-spacing:3px;text-transform:uppercase;color:${muted};font-weight:600;">Bienvenido${saludo ? `, ${escapeHtml(saludo)}` : ''}</p>
-              <h1 style="margin:0 0 20px 0;font-size:28px;line-height:1.2;font-weight:800;letter-spacing:-0.5px;color:${tinta};text-transform:uppercase;">Tu rutina est&aacute; lista</h1>
-              <p style="margin:0 0 16px 0;font-size:15px;line-height:1.65;color:${tinta};">
-                ${saludo ? `${escapeHtml(saludo)}, gracias` : 'Gracias'} por usar <strong>CARGA</strong>. Ya pod&eacute;s armar, guardar y seguir tu rutina de entrenamiento desde cualquier dispositivo.
+              <h1 style="margin:0 0 20px 0;font-size:26px;line-height:1.25;font-weight:800;letter-spacing:-0.5px;color:${tinta};text-transform:uppercase;">${saludo ? `Hola, ${escapeHtml(saludo)}` : 'Hola'}</h1>
+              <p style="margin:0 0 26px 0;font-size:15px;line-height:1.65;color:${tinta};">
+                Gracias por elegir <strong>CARGA</strong> para llevar el control de tus entrenamientos. Desde hoy ten&eacute;s todo a mano:
               </p>
-              <p style="margin:0 0 32px 0;font-size:15px;line-height:1.65;color:${tinta};">
-                Sin vueltas: eleg&iacute;s tus ejercicios, registr&aacute;s tus series y el progreso queda siempre a mano.
-              </p>
+              <ul style="margin:0 0 30px 0;padding:0;list-style:none;">
+                <li style="margin:0 0 14px 0;font-size:15px;line-height:1.6;color:${tinta};">
+                  <span style="color:${pino};font-weight:800;">&#9656;</span>&nbsp; Import&aacute; tu rutina con IA en segundos.
+                </li>
+                <li style="margin:0 0 14px 0;font-size:15px;line-height:1.6;color:${tinta};">
+                  <span style="color:${pino};font-weight:800;">&#9656;</span>&nbsp; Registr&aacute; los pesos de cada serie.
+                </li>
+                <li style="margin:0;font-size:15px;line-height:1.6;color:${tinta};">
+                  <span style="color:${pino};font-weight:800;">&#9656;</span>&nbsp; Cronometr&aacute; descansos y cardio.
+                </li>
+              </ul>
               <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 8px 0;">
                 <tr>
-                  <td style="background-color:${pino};">
-                    <a href="${SITE_URL}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:15px 34px;font-size:13px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:${amarillo};text-decoration:none;">
-                      Entrar a CARGA
+                  <td style="background-color:${amarillo};">
+                    <a href="${SITE_URL}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:15px 34px;font-size:13px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:${pino};text-decoration:none;">
+                      Abrir CARGA
                     </a>
                   </td>
                 </tr>
@@ -103,13 +112,15 @@ function buildHtml(saludo) {
 
 function buildText(saludo) {
   return [
-    `BIENVENIDO A CARGA${saludo ? `, ${saludo.toUpperCase()}` : ''}`,
+    `HOLA${saludo ? `, ${saludo.toUpperCase()}` : ''}`,
     '',
-    `${saludo ? `${saludo}, gracias` : 'Gracias'} por usar CARGA. Ya podés armar, guardar y seguir tu rutina de entrenamiento desde cualquier dispositivo.`,
+    'Gracias por elegir CARGA para llevar el control de tus entrenamientos. Desde hoy tenés todo a mano:',
     '',
-    'Sin vueltas: elegís tus ejercicios, registrás tus series y el progreso queda siempre a mano.',
+    '- Importá tu rutina con IA en segundos.',
+    '- Registrá los pesos de cada serie.',
+    '- Cronometrá descansos y cardio.',
     '',
-    `Entrá a CARGA: ${SITE_URL}`,
+    `Abrir CARGA: ${SITE_URL}`,
     '',
     'CARGA — Entrená con propósito',
   ].join('\n');
