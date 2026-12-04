@@ -4519,6 +4519,39 @@
   color: #ffffff;
 }
 
+.import-ai-links {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.import-ai-link {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 10px;
+  border: 1px solid #18221d;
+  background: #faf8f3;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+}
+
+.import-ai-link:hover {
+  background: var(--yellow);
+  color: #18221d;
+}
+
+.import-ai-link svg {
+  flex: none;
+}
+
 .import-review-button {
   min-height: 58px;
   font-size: 16px;
