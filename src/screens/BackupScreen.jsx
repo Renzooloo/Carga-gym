@@ -24,6 +24,7 @@ import Sheet from '../components/Sheet.jsx'
 import { useToast } from '../components/Toast.jsx'
 import { downloadBackup, readFileAsText } from '../lib/backup.js'
 import { parseBackupText, summarizeState } from '../lib/schema.js'
+import { trackRoutineLoad } from '../lib/supabase.js'
 import {
   formatDateTime,
   formatDuration,
@@ -154,7 +155,9 @@ export default function BackupScreen({
 
   function confirmImport() {
     if (!pendingImport) return
+    const days = pendingImport.state?.plan?.weeks?.[0]?.days ?? []
     dispatch({ type: 'REPLACE_STATE', state: pendingImport.state })
+    void trackRoutineLoad({ user, days, source: 'backup' })
     setPendingImport(null)
     toast('Respaldo importado. Tus datos están restaurados.')
   }
@@ -167,6 +170,7 @@ export default function BackupScreen({
       weekIndex: start.weekIndex,
       dayIndex: start.dayIndex,
     })
+    void trackRoutineLoad({ user, days, source: start.source || 'import' })
     setRoutineOpen(false)
     toast(
       autoFilledWeights > 0

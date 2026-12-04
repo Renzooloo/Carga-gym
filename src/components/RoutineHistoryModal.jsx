@@ -15,10 +15,11 @@ import {
   formatWeight,
 } from '../lib/format.js'
 import { useStore } from '../state/store.jsx'
+import { trackRoutineLoad } from '../lib/supabase.js'
 import { useToast } from './Toast.jsx'
 
 export default function RoutineHistoryModal({ open = false, onClose }) {
-  const { state, dispatch, deleteArchivedRoutine } = useStore()
+  const { state, dispatch, user, deleteArchivedRoutine } = useStore()
   const { toast } = useToast()
   const [selectedId, setSelectedId] = useState(null)
   const [deleteTarget, setDeleteTarget] = useState(null)
@@ -101,6 +102,7 @@ export default function RoutineHistoryModal({ open = false, onClose }) {
       weekIndex: 0,
       dayIndex: 0,
     })
+    void trackRoutineLoad({ user, days, source: 'restore' })
     toast('Rutina restaurada. Los pesos vuelven a tu plan activo.')
     onClose?.()
   }

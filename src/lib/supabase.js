@@ -16,7 +16,9 @@ export const supabase = isSupabaseConfigured
   : null
 
 export const USER_DATA_TABLE = 'user_data'
+export const APP_EVENTS_TABLE = 'app_events'
 
+const VISIT_SESSION_KEY = 'carga:visit-session:v1'
 const DEVICE_ID_KEY = 'carga_device_id'
 const LAST_PING_KEY = 'carga_last_ping'
 const LAST_ACCOUNT_KEY = 'carga_last_account'
@@ -74,6 +76,123 @@ export async function pingAnonymousDevice(hasAccount = false) {
     // El contador nunca debe interrumpir el uso normal de la app.
     return { ok: false, error: true }
   }
+}
+
+function userDisplayName(user) {
+  return (
+    user?.user_metadata?.full_name ||
+    user?.user_metadata?.name ||
+    user?.name ||
+    user?.email?.split('@')[0] ||
+    ''
+  )
+}
+
+export async function logAppEvent({
+  eventType,
+  user = null,
+  detail = '',
+  metadata = null,
+}) {
+  if (!supabase || typeof window === 'undefined') {
+    return { ok: false, skipped: true }
+  }
+
+  try {
+    const { error } = await supabase.from(APP_EVENTS_TABLE).insert({
+      event_type: String(eventType ?? '').trim().slice(0, 60),
+      user_id: user?.id ?? null,
+      user_name: userDisplayName(user).slice(0, 120),
+      user_email: String(user?.email ?? '').trim().slice(0, 160),
+      device_id: readDeviceId(),
+      detail: String(detail ?? '').trim().slice(0, 240),
+      metadata: metadata ?? null,
+      created_at: new Date().toISOString(),
+    })
+
+    if (error) throw error
+    return { ok: true }
+  } catch {
+    // La analítica nunca debe interrumpir el uso normal de la app.
+    return { ok: false, error: true }
+  }
+}
+
+// Registra un ingreso por pestaña. Si primero entra como visitante y después
+// inicia sesión, el cambio de identidad genera un nuevo evento identificado.
+export async function trackAppEntry({ user = null } = {}) {
+  if (typeof window === 'undefined') return { ok: false, skipped: true }
+
+  const identity = user?.id ? `user:${user.id}` : 'guest'
+  let stored = null
+
+  try {
+    stored = JSON.parse(window.sessionStorage.getItem(VISIT_SESSION_KEY) ?? 'null')
+  } catch {
+    stored = null
+  }
+
+  if (stored?.identity === identity) return { ok: false, skipped: true }
+
+  const result = await logAppEvent({
+    eventType: 'visit',
+    user,
+    detail: user?.id ? 'Ingreso con cuenta' : 'Ingreso como visitante',
+  })
+
+  try {
+    window.sessionStorage.setItem(
+      VISIT_SESSION_KEY,
+      JSON.stringify({ identity, at: Date.now(), synced: result.ok }),
+    )
+  } catch {
+    // Si sessionStorage falla, el ingreso ya se intentó registrar igual.
+  }
+
+  return result
+}
+
+export async function trackRoutineLoad({
+  user = null,
+  days = [],
+  source = 'import',
+  name = '',
+} = {}) {
+  const list = Array.isArray(days) ? days : []
+  const dayCount = list.length
+  const exerciseCount = list.reduce(
+    (sum, day) =>
+      sum + (Array.isArray(day?.exercises) ? day.exercises.length : 0),
+    0,
+  )
+  const routineName =
+    String(name ?? '').trim() ||
+    String(list[0]?.title ?? list[0]?.name ?? '').trim() ||
+    `Rutina de ${dayCount} ${dayCount === 1 ? 'día' : 'días'}`
+
+  const sourceLabel =
+    {
+      ai: 'Importada con IA',
+      excel: 'Importada desde Excel/CSV',
+      backup: 'Cargada desde respaldo',
+      restore: 'Restaurada del historial',
+      manual: 'Creada manualmente',
+      import: 'Importada',
+    }[source] ?? 'Cargada'
+
+  return logAppEvent({
+    eventType: 'routine_loaded',
+    user,
+    detail: `${sourceLabel} · ${routineName} · ${dayCount} ${
+      dayCount === 1 ? 'día' : 'días'
+    } · ${exerciseCount} ${exerciseCount === 1 ? 'ejercicio' : 'ejercicios'}`,
+    metadata: {
+      source,
+      routine_name: routineName.slice(0, 120),
+      day_count: dayCount,
+      exercise_count: exerciseCount,
+    },
+  })
 }
 
 export function getOAuthRedirectUrl() {

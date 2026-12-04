@@ -1,5 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
-import { RefreshCw, Search, ShieldCheck, UserRound, Users } from 'lucide-react'
+import {
+  ListChecks,
+  LogIn,
+  RefreshCw,
+  Search,
+  ShieldCheck,
+  UserRound,
+  Users,
+} from 'lucide-react'
 import { formatNumber } from '../lib/format.js'
 import { supabase } from '../lib/supabase.js'
 
@@ -17,6 +25,29 @@ function formatAdminDate(value) {
     month: '2-digit',
     year: 'numeric',
   })
+}
+
+function formatAdminDateTime(value) {
+  if (!value) return '—'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return '—'
+  return date.toLocaleString('es-AR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}
+
+function eventName(event) {
+  return event?.user_name || event?.user_email || 'Visitante'
+}
+
+function eventIdentity(event) {
+  if (event?.user_id) return `user_id: ${event.user_id}`
+  if (event?.device_id) return `Visitante · dispositivo: ${event.device_id}`
+  return 'Visitante sin identificar'
 }
 
 function userDate(user, key) {
@@ -61,9 +92,47 @@ function normalizeStats(raw) {
 
 export default function AdminPanel() {
   const [stats, setStats] = useState(null)
+  const [activity, setActivity] = useState({ visits: [], routines: [] })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [activityError, setActivityError] = useState('')
   const [query, setQuery] = useState('')
+
+  async function loadActivity() {
+    if (!supabase) return
+    setActivityError('')
+    try {
+      const columns =
+        'id, event_type, user_id, user_name, user_email, device_id, detail, metadata, created_at'
+      const [visitsResult, routinesResult] = await Promise.all([
+        supabase
+          .from('app_events')
+          .select(columns)
+          .eq('event_type', 'visit')
+          .order('created_at', { ascending: false })
+          .limit(20),
+        supabase
+          .from('app_events')
+          .select(columns)
+          .eq('event_type', 'routine_loaded')
+          .order('created_at', { ascending: false })
+          .limit(20),
+      ])
+
+      if (visitsResult.error) throw visitsResult.error
+      if (routinesResult.error) throw routinesResult.error
+
+      setActivity({
+        visits: Array.isArray(visitsResult.data) ? visitsResult.data : [],
+        routines: Array.isArray(routinesResult.data) ? routinesResult.data : [],
+      })
+    } catch {
+      setActivity({ visits: [], routines: [] })
+      setActivityError(
+        'No pudimos cargar ingresos y cargas de rutina. Verificá que la tabla app_events exista en Supabase.',
+      )
+    }
+  }
 
   async function loadStats() {
     setLoading(true)
@@ -81,9 +150,10 @@ export default function AdminPanel() {
           ? loadError.message
           : 'No pudimos cargar las métricas de administración.',
       )
-    } finally {
-      setLoading(false)
     }
+
+    await loadActivity()
+    setLoading(false)
   }
 
   useEffect(() => {
@@ -188,6 +258,94 @@ export default function AdminPanel() {
                 <span className="admin-stat__sub">{item.sub}</span>
               </article>
             ))}
+          </section>
+
+          {activityError && (
+            <div className="inline-error" role="alert">
+              <ShieldCheck size={18} aria-hidden="true" />
+              <p>{activityError}</p>
+            </div>
+          )}
+
+          <section
+            className="admin-users"
+            aria-labelledby="admin-visits-title"
+          >
+            <div className="admin-users__head">
+              <div>
+                <h2 id="admin-visits-title">Ingresos a la web</h2>
+                <p>{activity.visits.length} registros recientes</p>
+              </div>
+              <LogIn size={20} aria-hidden="true" />
+            </div>
+
+            {activity.visits.length ? (
+              <ul className="admin-event-list">
+                {activity.visits.map((event) => (
+                  <li className="admin-event" key={event.id}>
+                    <div className="admin-event__text">
+                      <strong>{eventName(event)}</strong>
+                      <span>{event.user_email || 'Sin cuenta'}</span>
+                      <span className="admin-event__detail">
+                        {eventIdentity(event)}
+                      </span>
+                    </div>
+                    <time
+                      className="admin-event__time"
+                      dateTime={event.created_at}
+                    >
+                      {formatAdminDateTime(event.created_at)}
+                    </time>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="empty-copy">
+                Todavía no hay ingresos registrados.
+              </p>
+            )}
+          </section>
+
+          <section
+            className="admin-users"
+            aria-labelledby="admin-routines-title"
+          >
+            <div className="admin-users__head">
+              <div>
+                <h2 id="admin-routines-title">Rutinas cargadas</h2>
+                <p>{activity.routines.length} registros recientes</p>
+              </div>
+              <ListChecks size={20} aria-hidden="true" />
+            </div>
+
+            {activity.routines.length ? (
+              <ul className="admin-event-list">
+                {activity.routines.map((event) => (
+                  <li className="admin-event" key={event.id}>
+                    <div className="admin-event__text">
+                      <strong>{eventName(event)}</strong>
+                      <span>{event.user_email || 'Sin cuenta'}</span>
+                      <span className="admin-event__detail">
+                        {event.detail || 'Rutina cargada'}
+                      </span>
+                      <span className="admin-event__detail">
+                        {eventIdentity(event)}
+                      </span>
+                    </div>
+                    <time
+                      className="admin-event__time"
+                      dateTime={event.created_at}
+                    >
+                      {formatAdminDateTime(event.created_at)}
+                    </time>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="empty-copy">
+                Todavía no hay cargas de rutina registradas.
+              </p>
+            )}
           </section>
 
           <section className="admin-users" aria-labelledby="admin-users-title">

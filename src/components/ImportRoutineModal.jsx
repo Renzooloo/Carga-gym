@@ -75,6 +75,7 @@ export default function ImportRoutineModal({
   const [rawText, setRawText] = useState('')
   const [error, setError] = useState('')
   const [parsedDays, setParsedDays] = useState(null)
+  const [routineSource, setRoutineSource] = useState('ai')
   const [cardioMode, setCardioMode] = useState('include')
   const [startWeek, setStartWeek] = useState(0)
   const [startDay, setStartDay] = useState(0)
@@ -101,6 +102,7 @@ export default function ImportRoutineModal({
     setRawText('')
     setError('')
     setParsedDays(null)
+    setRoutineSource('ai')
     setCardioMode('include')
     setStartWeek(0)
     setStartDay(0)
@@ -212,6 +214,7 @@ export default function ImportRoutineModal({
       const parsed = parseBackupText(text)
       const days = routineFromBackup(parsed.state)
       setParsedDays(days)
+      setRoutineSource('backup')
       setRawText('')
       setStartWeek(0)
       setStartDay(0)
@@ -229,6 +232,7 @@ export default function ImportRoutineModal({
     try {
       const days = normalizeImportedRoutine(extractJsonPayload(rawText))
       setParsedDays(days)
+      setRoutineSource('ai')
     } catch {
       setParsedDays(null)
       setError(
@@ -244,6 +248,7 @@ export default function ImportRoutineModal({
       weekIndex: startWeek,
       dayIndex: Math.min(startDay, parsedDays.length - 1),
       autoFilledWeights: filled,
+      source: routineSource,
     })
   }
 

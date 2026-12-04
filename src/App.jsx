@@ -19,7 +19,11 @@ import ResumenScreen from './screens/ResumenScreen.jsx'
 import TodayScreen from './screens/TodayScreen.jsx'
 import WorkoutScreen from './screens/WorkoutScreen.jsx'
 import { buildSessionSummary, useStore } from './state/store.jsx'
-import { pingAnonymousDevice } from './lib/supabase.js'
+import {
+  pingAnonymousDevice,
+  trackAppEntry,
+  trackRoutineLoad,
+} from './lib/supabase.js'
 import { useInstallPrompt } from './lib/useInstallPrompt.js'
 
 const ADMIN_EMAIL = 'renzomasciangelo1332@gmail.com'
@@ -96,7 +100,8 @@ export default function App() {
   useEffect(() => {
     if (authLoading) return
     void pingAnonymousDevice(Boolean(user))
-  }, [authLoading, user?.id])
+    void trackAppEntry({ user })
+  }, [authLoading, user?.id, user?.email])
 
   useEffect(() => {
     if (!isAdmin && view === 'admin') setView('today')
@@ -216,6 +221,11 @@ export default function App() {
       weekIndex: start.weekIndex,
       dayIndex: start.dayIndex,
     })
+    void trackRoutineLoad({
+      user,
+      days,
+      source: start.source || 'import',
+    })
     setRoutineOpen(false)
     setView('today')
     toast(
@@ -241,12 +251,14 @@ export default function App() {
       : 'semana-1-dia-1'
 
     if (!hasDays) {
+      const manualDays = [{ name: 'Día 1', exercises: [] }]
       dispatch({
         type: 'REPLACE_ROUTINE',
-        days: [{ name: 'Día 1', exercises: [] }],
+        days: manualDays,
         weekIndex: 0,
         dayIndex: 0,
       })
+      void trackRoutineLoad({ user, days: manualDays, source: 'manual' })
     }
 
     setRoutineOpen(false)

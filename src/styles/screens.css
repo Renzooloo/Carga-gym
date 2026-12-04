@@ -5158,8 +5158,60 @@
   color: var(--ink-3);
 }
 
-.admin-user-list {
+.admin-user-list,
+.admin-event-list {
   border-top: 1px solid var(--line-strong);
+}
+
+.admin-event {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.admin-event__text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.admin-event__text strong {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-event__text > span {
+  overflow-wrap: anywhere;
+  color: var(--ink-3);
+  font-size: 10.5px;
+  line-height: 1.35;
+}
+
+.admin-event__text .admin-event__detail {
+  color: var(--ink-2);
+  font-family:
+    ui-monospace, 'SFMono-Regular', 'Cascadia Mono', Consolas, 'Liberation Mono',
+    monospace;
+  font-size: 10px;
+}
+
+.admin-event__time {
+  flex: none;
+  color: var(--ink-3);
+  font-family: var(--font-display);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: right;
+  white-space: nowrap;
 }
 
 .admin-user {

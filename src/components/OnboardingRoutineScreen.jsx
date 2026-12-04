@@ -17,6 +17,7 @@ import RecommendedBadge from './RecommendedBadge.jsx'
 import RoutineImporter from './RoutineImporter.jsx'
 import { useToast } from './Toast.jsx'
 import { useStore } from '../state/store.jsx'
+import { trackRoutineLoad } from '../lib/supabase.js'
 import { MAX_DAYS } from '../lib/schema.js'
 
 const TEMPLATE_HEADERS = ['Dia', 'Bloque', 'Ejercicio', 'Series', 'Reps', 'Peso', 'Nota']
@@ -96,7 +97,7 @@ function parseSpreadsheetRows(rows) {
 }
 
 export default function OnboardingRoutineScreen({ onDone, onClose }) {
-  const { dispatch } = useStore()
+  const { dispatch, user } = useStore()
   const { toast } = useToast()
   const fileRef = useRef(null)
   const [mode, setMode] = useState('options')
@@ -122,6 +123,11 @@ export default function OnboardingRoutineScreen({ onDone, onClose }) {
       weekIndex,
       dayIndex,
     })
+    void trackRoutineLoad({
+      user,
+      days,
+      source: start.source || 'import',
+    })
     const exercises = days.reduce((sum, day) => sum + day.exercises.length, 0)
     toast(
       `Rutina guardada: ${days.length} ${days.length === 1 ? 'día' : 'días'} · ${exercises} ejercicios.`,
@@ -140,6 +146,7 @@ export default function OnboardingRoutineScreen({ onDone, onClose }) {
       weekIndex: startWeek,
       dayIndex: Math.min(startDay, scratchDays - 1),
     })
+    void trackRoutineLoad({ user, days, source: 'manual' })
     toast(
       `Rutina creada con ${scratchDays} ${
         scratchDays === 1 ? 'día' : 'días'
@@ -351,7 +358,9 @@ export default function OnboardingRoutineScreen({ onDone, onClose }) {
 
         {mode === 'ai' && (
           <RoutineImporter
-            onSave={(days, start) => saveRoutine(days, 'today', start)}
+            onSave={(days, start) =>
+              saveRoutine(days, 'today', { ...start, source: 'ai' })
+            }
             onBack={() => {
               setError('')
               setMode('options')
@@ -455,7 +464,9 @@ export default function OnboardingRoutineScreen({ onDone, onClose }) {
                 <button
                   type="button"
                   className="btn btn--yellow btn--block"
-                  onClick={() => saveRoutine(excelDays)}
+                  onClick={() =>
+                    saveRoutine(excelDays, 'today', { source: 'excel' })
+                  }
                 >
                   Guardar rutina y empezar
                 </button>
