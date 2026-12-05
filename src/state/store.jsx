@@ -1384,6 +1384,9 @@ export function StoreProvider({ children }) {
   // Mail de bienvenida: solo para cuentas creadas hace menos de 10 minutos y
   // una única vez por usuario (se marca en user_metadata al enviarse).
   useEffect(() => {
+    const WELCOME_EMAIL_ENABLED = false
+    if (!WELCOME_EMAIL_ENABLED) return undefined
+
     const user = session?.user
     const token = session?.access_token
     if (!user || !token) return undefined

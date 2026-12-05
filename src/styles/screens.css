@@ -511,6 +511,10 @@
   padding: 20px 20px 26px;
 }
 
+.today__cardio {
+  padding: 0 20px 24px;
+}
+
 .section-head {
   display: flex;
   align-items: baseline;

@@ -22,6 +22,14 @@ function valueToIndex(value) {
   return Math.round(clamp(Number(value) || 0, 0, 500) * 2)
 }
 
+// Los pesos en 0 se muestran vacíos para poder escribir el número directo.
+function editableWeightText(value) {
+  const numeric = Number(value)
+  return Number.isFinite(numeric) && numeric !== 0
+    ? formatEditableWeight(numeric)
+    : ''
+}
+
 const WeightWheel = memo(
   forwardRef(function WeightWheel({ initialValue, onSettle }, ref) {
     const scrollerRef = useRef(null)
@@ -107,7 +115,7 @@ const WeightWheel = memo(
 export default function WeightSheet({ exercise, value, onSave, onClose }) {
   const [draft, setDraft] = useState(() => roundTo(clamp(Number(value) || 0, 0, 500), 2))
   const [showExact, setShowExact] = useState(false)
-  const [exactValue, setExactValue] = useState(() => formatEditableWeight(value))
+  const [exactValue, setExactValue] = useState(() => editableWeightText(value))
   const [error, setError] = useState('')
   const [saved, setSaved] = useState(false)
   const wheelRef = useRef(null)
@@ -147,20 +155,21 @@ export default function WeightSheet({ exercise, value, onSave, onClose }) {
   }
 
   const openExact = () => {
-    setExactValue(formatEditableWeight(draft))
+    setExactValue(editableWeightText(draft))
     setError('')
     setShowExact(true)
   }
 
   const applyExact = (event) => {
     event.preventDefault()
-    const parsed = parseWeightInput(exactValue)
+    const isEmpty = exactValue.trim() === ''
+    const parsed = isEmpty ? 0 : parseWeightInput(exactValue)
     if (parsed === null || parsed < 0 || parsed > 500) {
       setError('Ingresá un peso entre 0 y 500 kg.')
       return
     }
     const safe = commit(parsed)
-    setExactValue(formatEditableWeight(safe))
+    setExactValue(editableWeightText(safe))
     setError('')
     setShowExact(false)
   }
@@ -237,6 +246,7 @@ export default function WeightSheet({ exercise, value, onSave, onClose }) {
                     setExactValue(event.target.value)
                     setError('')
                   }}
+                  placeholder="0"
                   aria-invalid={Boolean(error)}
                   autoFocus
                 />

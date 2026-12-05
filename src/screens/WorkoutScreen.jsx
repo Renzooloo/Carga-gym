@@ -201,7 +201,7 @@ export default function WorkoutScreen({ onClose, onFinish, onDiscard }) {
           <SessionTimer
             startedAt={session.workoutStartedAt ?? session.startedAt}
           />
-          <CardioClock session={session} />
+          {state.cardioEnabled && <CardioClock session={session} />}
         </div>
 
         <div className="workout__top-right">
@@ -281,12 +281,14 @@ export default function WorkoutScreen({ onClose, onFinish, onDiscard }) {
             Tocá cualquier ejercicio para ponerlo en el panel. No importa el orden.
           </p>
 
-          <CardioBar
-            session={session}
-            dispatch={dispatch}
-            history={state.history}
-            tone="dark"
-          />
+          {state.cardioEnabled && (
+            <CardioBar
+              session={session}
+              dispatch={dispatch}
+              history={state.history}
+              tone="dark"
+            />
+          )}
         </section>
 
         <section

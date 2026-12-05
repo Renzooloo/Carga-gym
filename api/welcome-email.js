@@ -152,7 +152,13 @@ async function verifySupabaseToken(token) {
   return data?.user ?? null;
 }
 
+const WELCOME_EMAIL_ENABLED = false;
+
 export default async function handler(req, res) {
+  if (!WELCOME_EMAIL_ENABLED) {
+    return res.status(200).json({ ok: true, disabled: true });
+  }
+
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
     return res.status(405).json({ error: 'Method Not Allowed' });
