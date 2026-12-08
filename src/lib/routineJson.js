@@ -87,6 +87,8 @@ function normalizePunctuation(text) {
     .replace(/,\s*([}\]])/g, '$1')
 }
 
+export const MAX_ROUTINE_TEXT_LENGTH = 50000
+
 function normalizeWeight(value) {
   if (value === null || value === undefined || value === '') return 0
 
@@ -95,12 +97,14 @@ function normalizeWeight(value) {
   if (source === '') return 0
 
   const parsed = Number(source)
-  if (Number.isFinite(parsed) && parsed >= 0) return parsed
+  if (Number.isFinite(parsed) && parsed >= 0) return Math.min(500, parsed)
 
   const match = String(source).match(/\d+(?:\.\d+)?/)
   if (!match) return 0
   const fallback = Number(match[0])
-  return Number.isFinite(fallback) && fallback >= 0 ? fallback : 0
+  return Number.isFinite(fallback) && fallback >= 0
+    ? Math.min(500, fallback)
+    : 0
 }
 
 function resolveExerciseWeight(exercise) {
@@ -154,6 +158,11 @@ function normalizeRoutineWeights(payload) {
 export function sanitizeAndParseRoutineJson(rawText) {
   const text = String(rawText ?? '').trim()
   if (!text) throw new Error('Pegá primero la respuesta de la IA.')
+  if (text.length > MAX_ROUTINE_TEXT_LENGTH) {
+    throw new Error(
+      `El texto supera el máximo de ${MAX_ROUTINE_TEXT_LENGTH} caracteres. Pegá solo la respuesta de la IA.`,
+    )
+  }
 
   const candidate = slicePayload(stripCodeFence(text))
   if (!candidate) {

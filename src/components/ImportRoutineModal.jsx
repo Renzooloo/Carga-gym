@@ -15,7 +15,10 @@ import { normalizeImportedRoutine } from './RoutineImporter.jsx'
 import { buildAiPrompt } from '../lib/aiPrompt.js'
 import { readFileAsText } from '../lib/backup.js'
 import { autofillRoutineWeights } from '../lib/exerciseWeights.js'
-import { extractJsonPayload } from '../lib/routineJson.js'
+import {
+  extractJsonPayload,
+  MAX_ROUTINE_TEXT_LENGTH,
+} from '../lib/routineJson.js'
 import { parseBackupText } from '../lib/schema.js'
 import { useStore } from '../state/store.jsx'
 
@@ -262,6 +265,12 @@ export default function ImportRoutineModal({
     if (!file) return
     setError('')
 
+    if (file.size > 2 * 1024 * 1024) {
+      setParsedDays(null)
+      setError('El archivo es demasiado grande. Subí un respaldo de CARGA de menos de 2 MB.')
+      return
+    }
+
     try {
       const text = await readFileAsText(file)
       const parsed = parseBackupText(text)
@@ -281,6 +290,14 @@ export default function ImportRoutineModal({
 
   function reviewRoutine() {
     setError('')
+
+    if (rawText.length > MAX_ROUTINE_TEXT_LENGTH) {
+      setParsedDays(null)
+      setError(
+        `El texto supera el máximo de ${MAX_ROUTINE_TEXT_LENGTH} caracteres. Pegá solo la respuesta de la IA.`,
+      )
+      return
+    }
 
     try {
       const days = normalizeImportedRoutine(extractJsonPayload(rawText))
@@ -556,10 +573,13 @@ export default function ImportRoutineModal({
                 className="import-response"
                 value={rawText}
                 onChange={(event) => {
-                  setRawText(event.target.value)
+                  setRawText(
+                    event.target.value.slice(0, MAX_ROUTINE_TEXT_LENGTH),
+                  )
                   setParsedDays(null)
                   setError('')
                 }}
+                maxLength={MAX_ROUTINE_TEXT_LENGTH}
                 rows={10}
                 placeholder="Pegá acá todo el código que te respondió la IA..."
                 spellCheck="false"

@@ -13,6 +13,27 @@ const COLORS = {
   border: '#E2DED2',
 };
 
+const MAX_EMAIL_LENGTH = 254;
+const MAX_NAME_LENGTH = 80;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function cleanName(value) {
+  return String(value ?? '')
+    .replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, MAX_NAME_LENGTH);
+}
+
+function isValidEmail(value) {
+  return (
+    typeof value === 'string' &&
+    value.length > 0 &&
+    value.length <= MAX_EMAIL_LENGTH &&
+    EMAIL_PATTERN.test(value)
+  );
+}
+
 function parseBody(body) {
   if (!body) return {};
   if (typeof body === 'string') {
@@ -35,8 +56,9 @@ function escapeHtml(value) {
 }
 
 function firstName(name) {
-  if (!name || typeof name !== 'string') return '';
-  return name.trim().split(/\s+/)[0] || '';
+  const clean = cleanName(name);
+  if (!clean) return '';
+  return clean.split(/\s+/)[0].slice(0, 40);
 }
 
 function buildHtml(saludo) {
@@ -180,15 +202,15 @@ export default async function handler(req, res) {
   if (bearerToken) {
     const user = await verifySupabaseToken(bearerToken);
     if (user?.email) {
-      email = user.email;
-      name = userDisplayName(user);
+      email = String(user.email).trim().slice(0, MAX_EMAIL_LENGTH + 1);
+      name = cleanName(userDisplayName(user));
     }
   }
 
   // El webhook manual sigue funcionando con el secreto y los datos del body.
   if (!email && hasValidSecret) {
-    email = typeof body.email === 'string' ? body.email : '';
-    name = typeof body.name === 'string' ? body.name : '';
+    email = typeof body.email === 'string' ? body.email.trim().slice(0, MAX_EMAIL_LENGTH + 1) : '';
+    name = cleanName(body.name);
   }
 
   if (!email) {
@@ -203,13 +225,12 @@ export default async function handler(req, res) {
         missingEnv.join(', '),
       );
     }
-    return res.status(401).json({
-      error: 'Unauthorized',
-      detail: bearerToken
-        ? 'El token Bearer no corresponde a un usuario válido.'
-        : 'Se requiere Authorization: Bearer <token> o x-webhook-secret válido.',
-      missingEnv,
-    });
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+
+  if (!isValidEmail(email)) {
+    console.error('welcome-email: email con formato inválido');
+    return res.status(400).json({ error: 'Email inválido' });
   }
 
   const saludo = firstName(name);
@@ -248,8 +269,9 @@ export default async function handler(req, res) {
       response: info?.response,
     });
 
-    return res.status(200).json({ ok: true, to: email });
+    return res.status(200).json({ ok: true });
   } catch (error) {
+    // El detalle queda solo en el servidor: nunca se envía al cliente.
     console.error('welcome-email: falló el envío con nodemailer', {
       to: email,
       message: error?.message,
@@ -258,12 +280,6 @@ export default async function handler(req, res) {
       response: error?.response,
       stack: error?.stack,
     });
-    return res.status(500).json({
-      error: 'No se pudo enviar el correo',
-      detail: error?.message ?? String(error),
-      code: error?.code ?? null,
-      command: error?.command ?? null,
-      response: error?.response ?? null,
-    });
+    return res.status(500).json({ error: 'No se pudo enviar el correo' });
   }
 }

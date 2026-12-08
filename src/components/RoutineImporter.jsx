@@ -51,6 +51,8 @@ function parseWeight(value) {
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0
 }
 
+const MAX_EXERCISES_PER_DAY = 60
+
 export function normalizeImportedRoutine(payload) {
   const rawDays = Array.isArray(payload?.days)
     ? payload.days
@@ -77,7 +79,9 @@ export function normalizeImportedRoutine(payload) {
   return rawDays.map((rawDay, dayIndex) => {
     const name = String(
       rawDay?.name ?? rawDay?.title ?? rawDay?.dia ?? '',
-    ).trim()
+    )
+      .trim()
+      .slice(0, 60)
     if (!name) {
       throw new Error(`El día ${dayIndex + 1} no tiene nombre. Agregá "name".`)
     }
@@ -90,68 +94,79 @@ export function normalizeImportedRoutine(payload) {
       throw new Error(`El día "${name}" no tiene ejercicios cargados.`)
     }
 
-    const exercises = rawExercises.map((rawExercise, exerciseIndex) => {
-      const exerciseName = String(
-        rawExercise?.name ?? rawExercise?.nombre ?? rawExercise?.ejercicio ?? '',
-      ).trim()
-      const position = `Día "${name}", ejercicio ${exerciseIndex + 1}`
-
-      if (!exerciseName) {
-        throw new Error(`${position}: falta el campo "name".`)
-      }
-
-      let rawSeries =
-        rawExercise?.series ?? rawExercise?.sets ?? rawExercise?.serie
-      let reps = String(
-        rawExercise?.reps ??
-          rawExercise?.repeticiones ??
-          rawExercise?.rep ??
-          '',
-      ).trim()
-
-      // Si la IA juntó todo en "4x10", lo separamos en series y reps.
-      if (!parseSeries(rawSeries) && /^\d+\s*[x×]\s*.+/i.test(reps)) {
-        const combined = reps.match(/^(\d+)\s*[x×]\s*(.+)$/i)
-        rawSeries = combined[1]
-        reps = combined[2].trim()
-      }
-
-      const series = parseSeries(rawSeries)
-      if (!series) {
-        throw new Error(
-          `${position}: "series" debe ser un número entero mayor a 0.`,
-        )
-      }
-
-      if (!reps) reps = 'máx'
-
-      return {
-        bloque: String(
-          rawExercise?.bloque ??
-            rawExercise?.block ??
-            rawExercise?.grupo ??
+    const exercises = rawExercises
+      .slice(0, MAX_EXERCISES_PER_DAY)
+      .map((rawExercise, exerciseIndex) => {
+        const exerciseName = String(
+          rawExercise?.name ??
+            rawExercise?.nombre ??
+            rawExercise?.ejercicio ??
             '',
         )
           .trim()
-          .slice(0, 40),
-        name: exerciseName,
-        series,
-        reps,
-        peso: parseWeight(
-          rawExercise?.peso ?? rawExercise?.weight ?? rawExercise?.kg ?? 0,
-        ),
-        nota: String(
-          rawExercise?.nota ??
-            rawExercise?.note ??
-            rawExercise?.notes ??
-            rawExercise?.comentario ??
+          .slice(0, 80)
+        const position = `Día "${name}", ejercicio ${exerciseIndex + 1}`
+
+        if (!exerciseName) {
+          throw new Error(`${position}: falta el campo "name".`)
+        }
+
+        let rawSeries =
+          rawExercise?.series ?? rawExercise?.sets ?? rawExercise?.serie
+        let reps = String(
+          rawExercise?.reps ??
+            rawExercise?.repeticiones ??
+            rawExercise?.rep ??
             '',
-        )
-          .trim()
-          .slice(0, 500),
-        key: slugify(exerciseName),
-      }
-    })
+        ).trim()
+
+        // Si la IA juntó todo en "4x10", lo separamos en series y reps.
+        if (!parseSeries(rawSeries) && /^\d+\s*[x×]\s*.+/i.test(reps)) {
+          const combined = reps.match(/^(\d+)\s*[x×]\s*(.+)$/i)
+          rawSeries = combined[1]
+          reps = combined[2].trim()
+        }
+
+        const series = Math.min(20, parseSeries(rawSeries))
+        if (!series) {
+          throw new Error(
+            `${position}: "series" debe ser un número entero mayor a 0.`,
+          )
+        }
+
+        if (!reps) reps = 'máx'
+        reps = reps.slice(0, 24)
+
+        return {
+          bloque: String(
+            rawExercise?.bloque ??
+              rawExercise?.block ??
+              rawExercise?.grupo ??
+              '',
+          )
+            .trim()
+            .slice(0, 40),
+          name: exerciseName,
+          series,
+          reps,
+          peso: Math.min(
+            500,
+            parseWeight(
+              rawExercise?.peso ?? rawExercise?.weight ?? rawExercise?.kg ?? 0,
+            ),
+          ),
+          nota: String(
+            rawExercise?.nota ??
+              rawExercise?.note ??
+              rawExercise?.notes ??
+              rawExercise?.comentario ??
+              '',
+          )
+            .trim()
+            .slice(0, 500),
+          key: slugify(exerciseName),
+        }
+      })
 
     return { name, exercises }
   })
