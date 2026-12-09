@@ -9,9 +9,11 @@ import {
   Upload,
   X,
 } from 'lucide-react'
-import ProgressPicker from './ProgressPicker.jsx'
 import RecommendedBadge from './RecommendedBadge.jsx'
-import { normalizeImportedRoutine } from './RoutineImporter.jsx'
+import {
+  getImportedRoutineWeeks,
+  normalizeImportedRoutine,
+} from './RoutineImporter.jsx'
 import { buildAiPrompt } from '../lib/aiPrompt.js'
 import { readFileAsText } from '../lib/backup.js'
 import { autofillRoutineWeights } from '../lib/exerciseWeights.js'
@@ -111,11 +113,12 @@ export default function ImportRoutineModal({
   const [parsedDays, setParsedDays] = useState(null)
   const [routineSource, setRoutineSource] = useState('ai')
   const [cardioMode, setCardioMode] = useState('include')
-  const [startWeek, setStartWeek] = useState(0)
-  const [startDay, setStartDay] = useState(0)
+  const [startMode, setStartMode] = useState(null)
+  const [weeksCount, setWeeksCount] = useState(4)
+  const [startWeek, setStartWeek] = useState(null)
+  const [selectedDay, setSelectedDay] = useState(null)
   const fileRef = useRef(null)
   const textareaRef = useRef(null)
-  const resultRef = useRef(null)
   const errorRef = useRef(null)
   const instructions = buildImportInstructions(cardioMode)
 
@@ -138,8 +141,10 @@ export default function ImportRoutineModal({
     setParsedDays(null)
     setRoutineSource('ai')
     setCardioMode('include')
-    setStartWeek(0)
-    setStartDay(0)
+    setStartMode(null)
+    setWeeksCount(4)
+    setStartWeek(null)
+    setSelectedDay(null)
   }, [open])
 
   useEffect(() => {
@@ -171,17 +176,6 @@ export default function ImportRoutineModal({
     }, 120)
     return () => window.clearTimeout(timer)
   }, [open, screen])
-
-  useEffect(() => {
-    if (!parsedDays) return undefined
-    const timer = window.setTimeout(() => {
-      resultRef.current?.scrollIntoView({
-        behavior: 'smooth',
-        block: 'start',
-      })
-    }, 90)
-    return () => window.clearTimeout(timer)
-  }, [parsedDays])
 
   useEffect(() => {
     if (!error) return undefined
@@ -278,8 +272,11 @@ export default function ImportRoutineModal({
       setParsedDays(days)
       setRoutineSource('backup')
       setRawText('')
-      setStartWeek(0)
-      setStartDay(0)
+      setStartMode(null)
+      setWeeksCount(getImportedRoutineWeeks(parsed.state))
+      setStartWeek(null)
+      setSelectedDay(null)
+      setScreen('preview')
     } catch {
       setParsedDays(null)
       setError(
@@ -300,9 +297,15 @@ export default function ImportRoutineModal({
     }
 
     try {
-      const days = normalizeImportedRoutine(extractJsonPayload(rawText))
+      const payload = extractJsonPayload(rawText)
+      const days = normalizeImportedRoutine(payload)
       setParsedDays(days)
       setRoutineSource('ai')
+      setStartMode(null)
+      setWeeksCount(getImportedRoutineWeeks(payload))
+      setStartWeek(null)
+      setSelectedDay(null)
+      setScreen('preview')
     } catch {
       setParsedDays(null)
       setError(
@@ -311,15 +314,32 @@ export default function ImportRoutineModal({
     }
   }
 
+  const canConfirm =
+    Boolean(parsedDays) &&
+    (startMode === 'new' ||
+      (startMode === 'started' &&
+        startWeek !== null &&
+        selectedDay !== null))
+
   function confirmRoutine() {
-    if (!parsedDays) return
+    if (!parsedDays || !canConfirm) return
     const { days, filled } = autofillRoutineWeights(parsedDays, state)
     onConfirm?.(days, {
-      weekIndex: startWeek,
-      dayIndex: Math.min(startDay, parsedDays.length - 1),
+      weekIndex: startMode === 'new' ? 0 : startWeek,
+      dayIndex: startMode === 'new' ? 0 : selectedDay,
       autoFilledWeights: filled,
       source: routineSource,
     })
+  }
+
+  function backToPreview() {
+    setError('')
+    setScreen('preview')
+  }
+
+  function backToPaste() {
+    setError('')
+    setScreen('paste')
   }
 
   const totalExercises =
@@ -363,7 +383,7 @@ export default function ImportRoutineModal({
               aria-labelledby="import-copy-title"
             >
               <div className="import-screen__head">
-                <span className="import-screen__kicker">Pantalla 1 de 2</span>
+                <span className="import-screen__kicker">Pantalla 1 de 4</span>
                 <h3 id="import-copy-title">Prepará la orden para tu IA</h3>
                 <p>
                   Leé estos 3 pasos antes de copiar. La IA devuelve el código
@@ -521,7 +541,7 @@ export default function ImportRoutineModal({
                 />
               </div>
             </section>
-          ) : (
+          ) : screen === 'paste' ? (
             <section
               className="import-screen import-screen--paste"
               aria-labelledby="import-paste-title"
@@ -595,44 +615,264 @@ export default function ImportRoutineModal({
                 Revisar rutina
               </button>
             </section>
-          )}
+          ) : screen === 'preview' && parsedDays ? (
+            <section
+              className="import-screen import-screen--preview"
+              aria-labelledby="import-preview-title"
+            >
+              <div className="import-status">
+                <span className="import-status__ok">
+                  <Check size={15} aria-hidden="true" />
+                  Rutina revisada
+                </span>
+                <button
+                  type="button"
+                  className="import-status__back"
+                  onClick={backToPaste}
+                >
+                  <ArrowLeft size={14} aria-hidden="true" />
+                  Volver
+                </button>
+              </div>
+
+              <div className="import-screen__head">
+                <span className="import-screen__kicker">Pantalla 3 de 4</span>
+                <h3 id="import-preview-title">Revisá la rutina importada</h3>
+                <p>
+                  Detectamos <strong>{parsedDays.length}</strong>{' '}
+                  {parsedDays.length === 1 ? 'día' : 'días'} y{' '}
+                  <strong>{totalExercises}</strong> ejercicios. Revisá que todo
+                  esté en su lugar antes de seguir.
+                </p>
+              </div>
+
+              <div className="importer-preview">
+                {parsedDays.map((day, dayIndex) => {
+                  const blocks = day.exercises.reduce((list, exercise) => {
+                    const bloque = exercise.bloque || 'Sin bloque'
+                    const previous = list[list.length - 1]
+                    if (previous?.bloque === bloque) {
+                      previous.exercises.push(exercise)
+                    } else {
+                      list.push({ bloque, exercises: [exercise] })
+                    }
+                    return list
+                  }, [])
+
+                  return (
+                    <article
+                      className="importer-preview__day"
+                      key={`${day.name}-${dayIndex}`}
+                    >
+                      <header>
+                        <span>Día {dayIndex + 1}</span>
+                        <h4>{day.name}</h4>
+                        <small>
+                          {day.exercises.length} ejercicios · {blocks.length}{' '}
+                          bloques
+                        </small>
+                      </header>
+
+                      <div className="importer-preview__blocks">
+                        {blocks.map((group, groupIndex) => (
+                          <div key={`${group.bloque}-${groupIndex}`}>
+                            <p className="importer-preview__block">
+                              {group.bloque}
+                            </p>
+                            <ul>
+                              {group.exercises.map(
+                                (exercise, exerciseIndex) => (
+                                  <li
+                                    key={`${exercise.key}-${groupIndex}-${exerciseIndex}`}
+                                  >
+                                    <span>{exercise.name}</span>
+                                    <strong>
+                                      {exercise.series} × {exercise.reps}
+                                      <small>
+                                        {exercise.peso
+                                          ? ` · ${exercise.peso} kg`
+                                          : ''}
+                                      </small>
+                                    </strong>
+                                  </li>
+                                ),
+                              )}
+                            </ul>
+                          </div>
+                        ))}
+                      </div>
+                    </article>
+                  )
+                })}
+              </div>
+
+              <div className="import-start__actions">
+                <button
+                  type="button"
+                  className="btn btn--ghost"
+                  onClick={backToPaste}
+                >
+                  Volver
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--yellow"
+                  onClick={() => {
+                    setError('')
+                    setScreen('start')
+                  }}
+                >
+                  Siguiente
+                </button>
+              </div>
+            </section>
+          ) : screen === 'start' && parsedDays ? (
+            <section
+              className="import-screen import-screen--start"
+              aria-labelledby="import-start-title"
+            >
+              <div className="import-status">
+                <span className="import-status__ok">
+                  <Check size={15} aria-hidden="true" />
+                  Rutina lista
+                </span>
+                <button
+                  type="button"
+                  className="import-status__back"
+                  onClick={backToPreview}
+                >
+                  <ArrowLeft size={14} aria-hidden="true" />
+                  Volver
+                </button>
+              </div>
+
+              <div className="import-screen__head">
+                <span className="import-screen__kicker">Pantalla 4 de 4</span>
+                <h3 id="import-start-title">¿Es una rutina ya empezada?</h3>
+                <p>
+                  Elegí desde dónde arranca tu progreso. Podés empezar por el
+                  Día 1 o marcar el día que te toca hoy.
+                </p>
+              </div>
+
+              <div
+                className="import-start"
+                role="group"
+                aria-label="Punto de partida de la rutina"
+              >
+                <button
+                  type="button"
+                  className={`import-start__option${
+                    startMode === 'new' ? ' is-active' : ''
+                  }`}
+                  onClick={() => {
+                    setStartMode('new')
+                    setStartWeek(null)
+                    setSelectedDay(null)
+                  }}
+                  aria-pressed={startMode === 'new'}
+                >
+                  <strong>No, empiezo de cero</strong>
+                  <span>Importamos la rutina y arrancás por el Día 1.</span>
+                </button>
+                <button
+                  type="button"
+                  className={`import-start__option${
+                    startMode === 'started' ? ' is-active' : ''
+                  }`}
+                  onClick={() => {
+                    setStartMode('started')
+                    setStartWeek(null)
+                    setSelectedDay(null)
+                  }}
+                  aria-pressed={startMode === 'started'}
+                >
+                  <strong>Sí, ya la empecé</strong>
+                  <span>Elegí cuál de los días importados te toca hoy.</span>
+                </button>
+              </div>
+
+              {startMode === 'started' && (
+                <>
+                  <div className="import-start__block">
+                    <span className="import-start__label">
+                      ¿En qué semana vas?
+                    </span>
+                    <div
+                      className="import-start__week-grid"
+                      role="group"
+                      aria-label="Elegí la semana actual"
+                    >
+                      {Array.from({ length: weeksCount }, (_, weekIndex) => (
+                        <button
+                          key={weekIndex}
+                          type="button"
+                          className={`import-start__week${
+                            startWeek === weekIndex ? ' is-active' : ''
+                          }`}
+                          onClick={() => setStartWeek(weekIndex)}
+                          aria-pressed={startWeek === weekIndex}
+                          aria-label={`Semana ${weekIndex + 1}`}
+                        >
+                          {weekIndex + 1}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="import-start__block">
+                    <span className="import-start__label">
+                      ¿Qué día te toca hoy?
+                    </span>
+                    <div
+                      className="import-start__day-grid"
+                      role="group"
+                      aria-label="Elegí el día actual de la rutina"
+                    >
+                      {parsedDays.map((day, dayIndex) => (
+                        <button
+                          key={`${day.name}-${dayIndex}`}
+                          type="button"
+                          className={`import-start__day${
+                            selectedDay === dayIndex ? ' is-active' : ''
+                          }`}
+                          onClick={() => setSelectedDay(dayIndex)}
+                          aria-pressed={selectedDay === dayIndex}
+                        >
+                          <small>Día {dayIndex + 1}</small>
+                          <strong>{day.name}</strong>
+                          <span>{day.exercises.length} ejercicios</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </>
+              )}
+
+              <div className="import-start__actions">
+                <button
+                  type="button"
+                  className="btn btn--ghost"
+                  onClick={backToPreview}
+                >
+                  Volver
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--yellow"
+                  onClick={confirmRoutine}
+                  disabled={!canConfirm}
+                >
+                  Confirmar e importar
+                </button>
+              </div>
+            </section>
+          ) : null}
 
           {error && (
             <div className="inline-error" role="alert" ref={errorRef}>
               <p>{error}</p>
             </div>
-          )}
-
-          {parsedDays && (
-            <section
-              className="import-result"
-              aria-live="polite"
-              ref={resultRef}
-            >
-              <span className="import-result__kicker">Rutina revisada</span>
-              <p>
-                Listo: detectamos <strong>{parsedDays.length}</strong>{' '}
-                {parsedDays.length === 1 ? 'día' : 'días'} y{' '}
-                <strong>{totalExercises}</strong> ejercicios.
-              </p>
-
-              <ProgressPicker
-                week={startWeek}
-                day={Math.min(startDay, parsedDays.length - 1)}
-                daysCount={parsedDays.length}
-                onWeekChange={setStartWeek}
-                onDayChange={setStartDay}
-                title="¿Por qué semana y día vas?"
-              />
-
-              <button
-                type="button"
-                className="btn btn--sync btn--block import-result__confirm"
-                onClick={confirmRoutine}
-              >
-                Confirmar y empezar
-              </button>
-            </section>
           )}
         </div>
       </section>

@@ -1131,7 +1131,7 @@
   border: 0;
   border-left: 2px solid var(--yellow);
   background: transparent;
-  color: var(--chalk-soft);
+  color: #e5e7eb;
   font-family:
     ui-monospace, 'SFMono-Regular', 'Cascadia Mono', Consolas, 'Liberation Mono',
     monospace;

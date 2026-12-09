@@ -311,7 +311,7 @@ export default function WorkoutScreen({ onClose, onFinish, onDiscard }) {
           {active.note && (
             <ExerciseNoteInline
               note={active.note}
-              tone="light"
+              tone="dark"
               className="work-panel__note-inline"
             />
           )}

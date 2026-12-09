@@ -9,9 +9,11 @@ import {
   ListChecks,
   Sparkles,
 } from 'lucide-react'
-import ProgressPicker from './ProgressPicker.jsx'
 import { CARDIO_RULES, buildAiPrompt } from '../lib/aiPrompt.js'
-import { extractJsonPayload } from '../lib/routineJson.js'
+import {
+  extractJsonPayload,
+  MAX_ROUTINE_TEXT_LENGTH,
+} from '../lib/routineJson.js'
 import { MAX_DAYS } from '../lib/schema.js'
 import { slugify } from '../lib/utils.js'
 
@@ -52,6 +54,30 @@ function parseWeight(value) {
 }
 
 const MAX_EXERCISES_PER_DAY = 60
+const DEFAULT_ROUTINE_WEEKS = 4
+const MAX_ROUTINE_WEEKS = 4
+
+export function getImportedRoutineWeeks(payload) {
+  const candidates = [
+    payload?.weeks,
+    payload?.plan?.weeks,
+    payload?.routine?.weeks,
+    payload?.rutina?.weeks,
+    payload?.totalWeeks,
+    payload?.total_weeks,
+    payload?.weeksCount,
+    payload?.weeks_count,
+  ]
+
+  for (const candidate of candidates) {
+    const weeks = Array.isArray(candidate) ? candidate.length : Number(candidate)
+    if (Number.isInteger(weeks) && weeks > 0) {
+      return Math.min(MAX_ROUTINE_WEEKS, weeks)
+    }
+  }
+
+  return DEFAULT_ROUTINE_WEEKS
+}
 
 export function normalizeImportedRoutine(payload) {
   const rawDays = Array.isArray(payload?.days)
@@ -179,8 +205,10 @@ export default function RoutineImporter({ onSave, onBack }) {
   const [error, setError] = useState('')
   const [preview, setPreview] = useState(null)
   const [cardio, setCardio] = useState('include')
-  const [startWeek, setStartWeek] = useState(0)
-  const [startDay, setStartDay] = useState(0)
+  const [startMode, setStartMode] = useState(null)
+  const [weeksCount, setWeeksCount] = useState(DEFAULT_ROUTINE_WEEKS)
+  const [startWeek, setStartWeek] = useState(null)
+  const [selectedDay, setSelectedDay] = useState(null)
   const prompt = buildAiPrompt(cardio)
 
   async function copyPrompt() {
@@ -203,7 +231,7 @@ export default function RoutineImporter({ onSave, onBack }) {
         setError('El portapapeles está vacío. Copiá la respuesta de la IA primero.')
         return
       }
-      setRawText(text)
+      setRawText(text.slice(0, MAX_ROUTINE_TEXT_LENGTH))
       setPreview(null)
     } catch {
       setError(
@@ -215,8 +243,13 @@ export default function RoutineImporter({ onSave, onBack }) {
   function validate() {
     setError('')
     try {
-      const parsed = normalizeImportedRoutine(extractJson(rawText))
+      const payload = extractJson(rawText)
+      const parsed = normalizeImportedRoutine(payload)
       setPreview(parsed)
+      setStartMode(null)
+      setWeeksCount(getImportedRoutineWeeks(payload))
+      setStartWeek(null)
+      setSelectedDay(null)
       setStep(3)
     } catch (validationError) {
       setPreview(null)
@@ -230,6 +263,20 @@ export default function RoutineImporter({ onSave, onBack }) {
 
   const totalExercises =
     preview?.reduce((sum, day) => sum + day.exercises.length, 0) ?? 0
+  const canConfirm =
+    Boolean(preview) &&
+    (startMode === 'new' ||
+      (startMode === 'started' &&
+        startWeek !== null &&
+        selectedDay !== null))
+
+  function confirmRoutine() {
+    if (!preview || !canConfirm) return
+    onSave(preview, {
+      weekIndex: startMode === 'new' ? 0 : startWeek,
+      dayIndex: startMode === 'new' ? 0 : selectedDay,
+    })
+  }
 
   return (
     <div className="importer">
@@ -239,7 +286,7 @@ export default function RoutineImporter({ onSave, onBack }) {
           Volver
         </button>
         <div className="importer__steps" aria-label="Pasos del importador">
-          {[1, 2, 3].map((item) => (
+          {[1, 2, 3, 4].map((item) => (
             <span
               key={item}
               className={`importer__step${
@@ -258,7 +305,7 @@ export default function RoutineImporter({ onSave, onBack }) {
         </span>
         <div>
           <h2>Importar con IA</h2>
-          <p>De una foto, PDF o mensaje de WhatsApp a tu plan en tres pasos.</p>
+          <p>De una foto, PDF o mensaje de WhatsApp a tu plan en cuatro pasos.</p>
         </div>
       </header>
 
@@ -351,10 +398,13 @@ export default function RoutineImporter({ onSave, onBack }) {
             <textarea
               value={rawText}
               onChange={(event) => {
-                setRawText(event.target.value)
+                setRawText(
+                  event.target.value.slice(0, MAX_ROUTINE_TEXT_LENGTH),
+                )
                 setPreview(null)
                 setError('')
               }}
+              maxLength={MAX_ROUTINE_TEXT_LENGTH}
               rows={9}
               placeholder={'Pegá acá el JSON con "days" y "exercises"...'}
               spellCheck="false"
@@ -394,7 +444,7 @@ export default function RoutineImporter({ onSave, onBack }) {
         <section className="importer__panel" aria-label="Paso 3">
           <div className="importer__panel-head">
             <span className="importer__number">Paso 3</span>
-            <h3>Revisá y guardá</h3>
+            <h3>Revisá la rutina</h3>
           </div>
           <p className="importer__copy">
             Detectamos {preview.length} {preview.length === 1 ? 'día' : 'días'} y{' '}
@@ -450,33 +500,148 @@ export default function RoutineImporter({ onSave, onBack }) {
             })}
           </div>
 
-          <ProgressPicker
-            week={startWeek}
-            day={Math.min(startDay, preview.length - 1)}
-            daysCount={preview.length}
-            onWeekChange={setStartWeek}
-            onDayChange={setStartDay}
-          />
-
           <div className="importer__save">
             <button
               type="button"
               className="btn btn--ghost"
               onClick={() => setStep(2)}
             >
-              Corregir
+              Volver
             </button>
             <button
               type="button"
               className="btn btn--yellow"
-              onClick={() =>
-                onSave(preview, {
-                  weekIndex: startWeek,
-                  dayIndex: Math.min(startDay, preview.length - 1),
-                })
-              }
+              onClick={() => {
+                setError('')
+                setStep(4)
+              }}
             >
-              Guardar rutina y empezar
+              Siguiente
+            </button>
+          </div>
+        </section>
+      )}
+
+      {step === 4 && preview && (
+        <section className="importer__panel" aria-label="Paso 4">
+          <div className="importer__panel-head">
+            <span className="importer__number">Paso 4</span>
+            <h3>¿Es una rutina ya empezada?</h3>
+          </div>
+          <p className="importer__copy">
+            Elegí desde dónde arranca tu progreso. Podés empezar por el Día 1 o
+            marcar el día que te toca hoy.
+          </p>
+
+          <div
+            className="import-start"
+            role="group"
+            aria-label="Punto de partida de la rutina"
+          >
+            <button
+              type="button"
+              className={`import-start__option${
+                startMode === 'new' ? ' is-active' : ''
+              }`}
+              onClick={() => {
+                setStartMode('new')
+                setStartWeek(null)
+                setSelectedDay(null)
+              }}
+              aria-pressed={startMode === 'new'}
+            >
+              <strong>No, empiezo de cero</strong>
+              <span>Importamos la rutina y arrancás por el Día 1.</span>
+            </button>
+            <button
+              type="button"
+              className={`import-start__option${
+                startMode === 'started' ? ' is-active' : ''
+              }`}
+              onClick={() => {
+                setStartMode('started')
+                setStartWeek(null)
+                setSelectedDay(null)
+              }}
+              aria-pressed={startMode === 'started'}
+            >
+              <strong>Sí, ya la empecé</strong>
+              <span>Elegí cuál de los días importados te toca hoy.</span>
+            </button>
+          </div>
+
+          {startMode === 'started' && (
+            <>
+              <div className="import-start__block">
+                <span className="import-start__label">
+                  ¿En qué semana vas?
+                </span>
+                <div
+                  className="import-start__week-grid"
+                  role="group"
+                  aria-label="Elegí la semana actual"
+                >
+                  {Array.from({ length: weeksCount }, (_, weekIndex) => (
+                    <button
+                      key={weekIndex}
+                      type="button"
+                      className={`import-start__week${
+                        startWeek === weekIndex ? ' is-active' : ''
+                      }`}
+                      onClick={() => setStartWeek(weekIndex)}
+                      aria-pressed={startWeek === weekIndex}
+                      aria-label={`Semana ${weekIndex + 1}`}
+                    >
+                      {weekIndex + 1}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="import-start__block">
+                <span className="import-start__label">
+                  ¿Qué día te toca hoy?
+                </span>
+                <div
+                  className="import-start__day-grid"
+                  role="group"
+                  aria-label="Elegí el día actual de la rutina"
+                >
+                  {preview.map((day, dayIndex) => (
+                    <button
+                      key={`${day.name}-${dayIndex}`}
+                      type="button"
+                      className={`import-start__day${
+                        selectedDay === dayIndex ? ' is-active' : ''
+                      }`}
+                      onClick={() => setSelectedDay(dayIndex)}
+                      aria-pressed={selectedDay === dayIndex}
+                    >
+                      <small>Día {dayIndex + 1}</small>
+                      <strong>{day.name}</strong>
+                      <span>{day.exercises.length} ejercicios</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
+
+          <div className="import-start__actions">
+            <button
+              type="button"
+              className="btn btn--ghost"
+              onClick={() => setStep(3)}
+            >
+              Volver
+            </button>
+            <button
+              type="button"
+              className="btn btn--yellow"
+              onClick={confirmRoutine}
+              disabled={!canConfirm}
+            >
+              Confirmar e importar
             </button>
           </div>
         </section>
