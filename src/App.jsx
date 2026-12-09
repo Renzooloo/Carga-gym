@@ -21,12 +21,12 @@ import WorkoutScreen from './screens/WorkoutScreen.jsx'
 import { buildSessionSummary, useStore } from './state/store.jsx'
 import {
   pingAnonymousDevice,
+  supabase,
   trackAppEntry,
   trackRoutineLoad,
 } from './lib/supabase.js'
 import { useInstallPrompt } from './lib/useInstallPrompt.js'
 
-const ADMIN_EMAIL = 'renzomasciangelo1332@gmail.com'
 const INSTALL_BANNER_KEY = 'carga_install_banner_dismissed'
 
 function readInstallBannerDismissed() {
@@ -64,9 +64,7 @@ export default function App() {
     readInstallBannerDismissed,
   )
   const [cycleWarningOpen, setCycleWarningOpen] = useState(false)
-
-  const isAdmin =
-    Boolean(user?.id) && user?.email?.toLowerCase() === ADMIN_EMAIL
+  const [isAdmin, setIsAdmin] = useState(false)
 
   const planDays = state.plan.weeks[0]?.days ?? []
   const isBrandNew =
@@ -102,6 +100,30 @@ export default function App() {
     void pingAnonymousDevice(Boolean(user))
     void trackAppEntry({ user })
   }, [authLoading, user?.id, user?.email])
+
+  useEffect(() => {
+    if (!user?.id || !supabase) {
+      setIsAdmin(false)
+      return undefined
+    }
+
+    let cancelled = false
+
+    async function loadAdminStatus() {
+      try {
+        const { data, error } = await supabase.rpc('is_admin')
+        if (cancelled) return
+        setIsAdmin(!error && Boolean(data))
+      } catch {
+        if (!cancelled) setIsAdmin(false)
+      }
+    }
+
+    loadAdminStatus()
+    return () => {
+      cancelled = true
+    }
+  }, [user?.id])
 
   useEffect(() => {
     if (!isAdmin && view === 'admin') setView('today')

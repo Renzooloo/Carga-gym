@@ -160,4 +160,4 @@ vercel.json          Cabeceras HTTP de seguridad
 
 Distribuido bajo licencia **MIT**. Ver [`LICENSE`](LICENSE) para más detalles.
 
-Hecho por **Renzo Masciangelo Dotto**.
+Hecho por **Renzo Masciangelo**.
