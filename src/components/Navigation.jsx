@@ -61,7 +61,7 @@ export function MobileHeader({
 
 export function BottomNav({ view, onChange }) {
   return (
-    <nav className="bottom-nav" aria-label="Navegación principal">
+    <nav className="bottom-nav theme-stone" aria-label="Navegación principal">
       {NAV_ITEMS.map((item) => {
         const Icon = item.icon
         const active = view === item.id

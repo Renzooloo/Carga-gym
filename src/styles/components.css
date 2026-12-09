@@ -24,9 +24,13 @@
 }
 
 .btn--primary {
-  background: var(--cobalt);
-  color: #fff;
+  background: var(--accent);
+  color: var(--accent-ink);
   box-shadow: var(--hard-shadow);
+}
+
+.btn--primary:hover:not(:disabled) {
+  background: var(--accent-hover);
 }
 
 .btn--primary:active:not(:disabled) {
@@ -50,13 +54,18 @@
 }
 
 .btn--chalk:active:not(:disabled) {
-  box-shadow: 0 1px 0 #06150f;
+  box-shadow: 0 1px 0 #07080A;
 }
 
 .btn--yellow {
   background: var(--yellow);
-  color: var(--ink);
+  color: var(--accent-ink);
   box-shadow: 0 3px 0 var(--pine-2);
+}
+
+.btn--yellow:hover:not(:disabled) {
+  border-color: var(--accent-hover);
+  background: var(--accent-hover);
 }
 
 .btn--yellow:active:not(:disabled) {
@@ -70,9 +79,9 @@
   align-items: center;
   justify-content: center;
   padding: 3px 6px;
-  border: 1px solid #18221d;
+  border: 1px solid var(--bg);
   background: var(--yellow);
-  color: #18221d;
+  color: var(--accent-ink);
   font-family:
     ui-monospace, 'SFMono-Regular', 'Cascadia Mono', Consolas, 'Liberation Mono',
     monospace;
@@ -85,8 +94,8 @@
 }
 
 .recommended-badge--on-yellow {
-  border-color: rgba(242, 201, 76, 0.55);
-  background: #18221d;
+  border-color: rgba(255, 90, 31, 0.55);
+  background: var(--bg);
   color: var(--yellow);
 }
 
@@ -112,7 +121,7 @@
 .btn--outline-dark {
   border-color: var(--line-dark-strong);
   background: transparent;
-  color: var(--chalk);
+  color: var(--ink);
 }
 
 .btn--outline-dark:active:not(:disabled) {
@@ -131,7 +140,7 @@
 
 .btn--danger-text {
   color: var(--red);
-  border-color: rgba(198, 60, 46, 0.35);
+  border-color: rgba(239, 68, 68, 0.35);
 }
 
 .btn--sync {
@@ -147,9 +156,9 @@
 }
 
 .btn--import-dark {
-  border-color: #18221d;
-  background: #18221d;
-  color: #f5f2eb;
+  border-color: var(--accent-ink);
+  background: var(--bg);
+  color: var(--text);
 }
 
 .btn--import-dark:hover:not(:disabled),
@@ -228,7 +237,7 @@
 }
 
 .icon-button:hover {
-  background: rgba(21, 28, 24, 0.06);
+  background: var(--surface-2);
 }
 
 .icon-button--small {
@@ -237,7 +246,7 @@
 }
 
 .icon-button--dark {
-  color: var(--chalk);
+  color: var(--ink);
 }
 
 .icon-button--dark:hover {
@@ -249,7 +258,7 @@
 }
 
 .icon-button--danger:hover {
-  background: rgba(198, 60, 46, 0.08);
+  background: rgba(239, 68, 68, 0.08);
 }
 
 .icon-button:disabled {
@@ -279,7 +288,7 @@
   min-height: 52px;
   border: 1.5px solid var(--line-strong);
   border-radius: var(--radius);
-  background: var(--chalk-raised);
+  background: var(--chalk-deep);
   padding: 0 13px;
   color: var(--ink);
   font-size: 16px;
@@ -295,7 +304,7 @@
 .field > textarea:focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 1px;
-  border-color: var(--ink);
+  border-color: var(--line-strong);
 }
 
 .field__control {
@@ -307,7 +316,7 @@
 .field__control:focus-within {
   outline: 3px solid var(--focus);
   outline-offset: 1px;
-  border-color: var(--ink);
+  border-color: var(--line-strong);
 }
 
 .field__control input {
@@ -345,7 +354,7 @@
   gap: 6px;
   padding: 0 10px;
   border: 1px solid var(--yellow);
-  background: rgba(242, 201, 76, 0.14);
+  background: rgba(255, 90, 31, 0.14);
   color: var(--ink);
   font-size: 11.5px;
   font-weight: 700;
@@ -353,6 +362,7 @@
 
 .weight-suggestion:hover {
   background: var(--yellow);
+  color: var(--accent-ink);
 }
 
 .field__error {
@@ -382,7 +392,7 @@
   flex-direction: column;
   margin-top: -2px;
   overflow-y: auto;
-  border: 1px solid var(--ink);
+  border: 1px solid var(--line-strong);
   background: var(--chalk-raised);
 }
 
@@ -408,6 +418,7 @@
 .exercise-suggestion:hover,
 .exercise-suggestion:focus-visible {
   background: var(--yellow);
+  color: var(--accent-ink);
 }
 
 .exercise-suggestion small {
@@ -439,7 +450,7 @@
 }
 
 .sheet::backdrop {
-  background: rgba(7, 19, 15, 0.66);
+  background: rgba(6, 7, 9, 0.66);
   animation: backdrop-in 180ms ease-out;
 }
 
@@ -447,9 +458,9 @@
   display: flex;
   flex-direction: column;
   max-height: calc(100dvh - 10px);
-  background: var(--chalk);
-  border-top: 3px solid var(--ink);
-  box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.18);
+  background: var(--surface);
+  border-top: 1px solid var(--line-strong);
+  box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.4);
 }
 
 .sheet[open] {
@@ -582,9 +593,9 @@
 }
 
 .notice--dark {
-  background: var(--pine);
-  color: var(--chalk-soft);
-  border-left-color: var(--yellow);
+  background: var(--surface-2);
+  color: var(--text-2);
+  border-left-color: var(--accent);
 }
 
 .notice--dark .text-button {
@@ -598,7 +609,7 @@
   margin-top: 12px;
   padding: 10px 12px;
   border-left: 3px solid var(--red);
-  background: rgba(198, 60, 46, 0.06);
+  background: rgba(239, 68, 68, 0.06);
   color: var(--red);
   font-size: 12.5px;
   line-height: 1.4;
@@ -617,7 +628,7 @@
   width: 122px;
   height: 122px;
   flex: none;
-  color: var(--chalk);
+  color: var(--ink);
 }
 
 .plate-ring__svg {
@@ -720,7 +731,7 @@
   height: var(--wheel-row);
   border-top: 2px solid var(--cobalt);
   border-bottom: 2px solid var(--cobalt);
-  background: rgba(44, 79, 219, 0.055);
+  background: rgba(255, 90, 31, 0.055);
   transform: translateY(-50%);
   pointer-events: none;
 }
@@ -888,7 +899,7 @@
   justify-content: space-between;
   gap: 8px;
   padding: 10px 10px;
-  background: rgba(198, 60, 46, 0.07);
+  background: rgba(239, 68, 68, 0.07);
   color: var(--red);
   font-size: 13px;
   font-weight: 600;
@@ -924,7 +935,7 @@
 .bloque-pick.is-selected {
   border-color: var(--cobalt);
   background: var(--cobalt);
-  color: var(--chalk);
+  color: var(--accent-ink);
 }
 
 .exercise-form {
@@ -1099,7 +1110,7 @@
   }
 
   .sheet__panel {
-    border: 2px solid var(--ink);
+    border: 1px solid var(--line-strong);
     max-height: calc(100dvh - 64px);
   }
 
@@ -1131,7 +1142,7 @@
   border: 0;
   border-left: 2px solid var(--yellow);
   background: transparent;
-  color: #e5e7eb;
+  color: var(--text-2);
   font-family:
     ui-monospace, 'SFMono-Regular', 'Cascadia Mono', Consolas, 'Liberation Mono',
     monospace;
@@ -1187,8 +1198,8 @@
 }
 
 .summary__cardio.is-done {
-  border-left: 3px solid var(--yellow);
-  background: rgba(242, 201, 76, 0.12);
+  border-left: 3px solid var(--success);
+  background: rgba(34, 197, 94, 0.12);
 }
 
 .recent-note--cardio {

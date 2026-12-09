@@ -95,7 +95,7 @@
 }
 
 .mobile-header__signout:hover {
-  border-color: var(--ink);
+  border-color: var(--line-strong);
   color: var(--ink);
 }
 
@@ -111,14 +111,14 @@
 }
 
 .admin-toggle:hover {
-  border-color: var(--ink);
+  border-color: var(--line-strong);
 }
 
 .admin-toggle.is-active {
-  border-color: var(--ink);
+  border-color: var(--line-strong);
   background: var(--yellow);
   box-shadow: 0 2px 0 var(--ink);
-  color: var(--ink);
+  color: var(--accent-ink);
 }
 
 .admin-toggle--dark {
@@ -135,7 +135,7 @@
   border-color: var(--yellow);
   background: var(--yellow);
   box-shadow: none;
-  color: var(--ink);
+  color: var(--accent-ink);
 }
 
 .sidebar {
@@ -157,6 +157,7 @@
 }
 
 .bottom-nav__item {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -173,9 +174,19 @@
 }
 
 .bottom-nav__item.is-active {
-  color: var(--cobalt);
+  color: var(--accent);
   font-weight: 600;
-  background: linear-gradient(to bottom, rgba(242, 201, 76, 0.16), transparent 72%);
+  background: transparent;
+}
+
+.bottom-nav__item.is-active::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 18px;
+  left: 18px;
+  height: 2px;
+  background: var(--accent);
 }
 
 .bottom-nav__item:active {
@@ -216,8 +227,8 @@
   margin: 0 auto;
   max-width: 520px;
   padding: 10px 12px 10px 14px;
-  background: var(--ink);
-  color: var(--chalk);
+  background: var(--chalk-raised);
+  color: var(--ink);
   border: 1px solid var(--pine-4);
   box-shadow: 0 4px 0 rgba(0, 0, 0, 0.25);
   font-size: 12.5px;
@@ -256,8 +267,9 @@
   align-items: flex-start;
   gap: 10px;
   padding: 12px 12px 12px 14px;
-  background: var(--ink);
-  color: var(--chalk);
+  background: var(--chalk-raised);
+  color: var(--ink);
+  border: 1px solid var(--line);
   border-left: 3px solid var(--yellow);
   box-shadow: 0 4px 0 rgba(0, 0, 0, 0.22);
   animation: toast-in 180ms var(--ease-out);
@@ -328,7 +340,7 @@
     width: 236px;
     padding: calc(30px + var(--safe-top)) 18px calc(24px + var(--safe-bottom));
     background: var(--pine);
-    color: var(--chalk);
+    color: var(--ink);
     border-right: 1px solid var(--pine-3);
   }
 
@@ -379,12 +391,12 @@
   }
 
   .sidebar__link:hover {
-    color: var(--chalk);
-    background: rgba(242, 239, 229, 0.05);
+    color: var(--ink);
+    background: var(--surface-2);
   }
 
   .sidebar__link.is-active {
-    color: var(--chalk);
+    color: var(--ink);
     background: var(--pine-3);
   }
 

@@ -45,7 +45,7 @@ export default function Sheet({
   return (
     <dialog
       ref={dialogRef}
-      className={`sheet sheet--${size} sheet--${tone} ${className}`.trim()}
+      className={`sheet sheet--${size} sheet--${tone} theme-carbon ${className}`.trim()}
       aria-labelledby={title ? titleId : undefined}
       onCancel={(event) => {
         event.preventDefault()

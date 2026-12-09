@@ -33,6 +33,95 @@ select {
   font-family: var(--font-ui);
 }
 
+/* ---------- Tema Carbón (bloques protagonistas) ---------- */
+.theme-carbon {
+  color-scheme: dark;
+
+  --bg: #0d0e10;
+  --surface: #17191d;
+  --surface-2: #202329;
+  --line: #262930;
+  --line-strong: #34383f;
+  --text: #f4f4f5;
+  --text-2: #d1d5db;
+  --text-3: #8e95a2;
+  --danger: #ef4444;
+  --danger-strong: #b91c1c;
+  --sync-ok-bright: #4ade80;
+  --sync-error-bright: #f87171;
+  --success-text: #4ade80;
+
+  --chalk: var(--bg);
+  --chalk-raised: var(--surface);
+  --chalk-deep: var(--surface-2);
+  --ink: var(--text);
+  --ink-2: var(--text-2);
+  --ink-3: var(--text-3);
+  --pine: var(--surface);
+  --pine-2: var(--bg);
+  --pine-3: var(--surface-2);
+  --pine-4: var(--line-strong);
+  --cobalt: var(--accent);
+  --cobalt-2: var(--accent-hover);
+  --yellow: var(--accent);
+  --red: var(--danger);
+  --red-2: var(--danger-strong);
+  --sync-ok: var(--success);
+  --sync-error: var(--danger);
+  --sync-ink: var(--accent-ink);
+  --line-dark: var(--line);
+  --line-dark-strong: var(--line-strong);
+  --chalk-soft: var(--text-2);
+  --chalk-faint: var(--text-3);
+
+  color: var(--text);
+}
+
+/* ---------- Tema Gris Piedra (contenido y pestañas) ---------- */
+.theme-stone {
+  color-scheme: light;
+
+  --bg: #f2f3f5;
+  --surface: #ffffff;
+  --surface-2: #eaedf1;
+  --line: #dce0e6;
+  --line-strong: #c9cfd8;
+  --text: #111318;
+  --text-2: #3a404a;
+  --text-3: #6b7280;
+  --danger: #dc2626;
+  --danger-strong: #b91c1c;
+  --sync-ok-bright: #15803d;
+  --sync-error-bright: #b91c1c;
+  --success-text: #15803d;
+
+  --chalk: var(--bg);
+  --chalk-raised: var(--surface);
+  --chalk-deep: var(--surface-2);
+  --ink: var(--text);
+  --ink-2: var(--text-2);
+  --ink-3: var(--text-3);
+  --pine: var(--surface);
+  --pine-2: var(--surface-2);
+  --pine-3: var(--line-strong);
+  --pine-4: var(--line-strong);
+  --cobalt: var(--accent);
+  --cobalt-2: var(--accent-hover);
+  --yellow: var(--accent);
+  --red: var(--danger);
+  --red-2: var(--danger-strong);
+  --sync-ok: var(--success);
+  --sync-error: var(--danger);
+  --sync-ink: var(--accent-ink);
+  --line-dark: var(--line);
+  --line-dark-strong: var(--line-strong);
+  --chalk-soft: var(--text-2);
+  --chalk-faint: var(--text-3);
+
+  background: var(--bg);
+  color: var(--text);
+}
+
 h1,
 h2,
 h3,
@@ -101,7 +190,7 @@ img {
 
 ::selection {
   background: var(--yellow);
-  color: var(--ink);
+  color: var(--accent-ink);
 }
 
 :where(button, a, input, textarea, select, [tabindex]):focus-visible {
@@ -132,8 +221,8 @@ img {
   left: 10px;
   z-index: 500;
   padding: 12px 16px;
-  background: var(--ink);
-  color: var(--chalk);
+  background: var(--chalk-raised);
+  color: var(--ink);
   font-weight: 600;
   transform: translateY(-180%);
   transition: transform 160ms var(--ease-out);

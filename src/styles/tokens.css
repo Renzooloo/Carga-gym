@@ -1,33 +1,52 @@
 :root {
-  color-scheme: light;
+  color-scheme: dark;
 
-  --chalk: #f2efe5;
-  --chalk-raised: #f8f5ec;
-  --chalk-deep: #e6e1d1;
-  --ink: #151c18;
-  --ink-2: #3c473f;
-  --ink-3: #626b61;
-  --pine: #14342b;
-  --pine-2: #0e2922;
-  --pine-3: #1d473a;
-  --pine-4: #265747;
-  --cobalt: #2c4fdb;
-  --cobalt-2: #1f3db5;
-  --yellow: #f2c94c;
-  --red: #c63c2e;
-  --red-2: #a62d22;
-  --sync-ok: #22c55e;
+  /* Carbón Táctico & Naranja */
+  --bg: #0d0e10;
+  --surface: #17191d;
+  --surface-2: #202329;
+  --line: #262930;
+  --line-strong: #34383f;
+
+  --accent: #ff5a1f;
+  --accent-hover: #e04812;
+  --accent-ink: #0d0e10;
+  --success: #22c55e;
+  --success-text: #4ade80;
+
+  --text: #f4f4f5;
+  --text-2: #d1d5db;
+  --text-3: #8e95a2;
+
+  --danger: #ef4444;
+  --danger-strong: #b91c1c;
+
+  /* Alias heredados: mantienen el sistema anterior apuntando a la paleta nueva */
+  --chalk: var(--bg);
+  --chalk-raised: var(--surface);
+  --chalk-deep: var(--surface-2);
+  --ink: var(--text);
+  --ink-2: var(--text-2);
+  --ink-3: var(--text-3);
+  --pine: var(--surface);
+  --pine-2: var(--bg);
+  --pine-3: var(--surface-2);
+  --pine-4: var(--line-strong);
+  --cobalt: var(--accent);
+  --cobalt-2: var(--accent-hover);
+  --yellow: var(--accent);
+  --red: var(--danger);
+  --red-2: var(--danger-strong);
+  --sync-ok: var(--success);
   --sync-ok-bright: #4ade80;
-  --sync-error: #ef4444;
+  --sync-error: var(--danger);
   --sync-error-bright: #f87171;
-  --sync-ink: #0f1512;
+  --sync-ink: var(--accent-ink);
 
-  --line: rgba(21, 28, 24, 0.15);
-  --line-strong: rgba(21, 28, 24, 0.3);
-  --line-dark: rgba(242, 239, 229, 0.16);
-  --line-dark-strong: rgba(242, 239, 229, 0.32);
-  --chalk-soft: rgba(242, 239, 229, 0.68);
-  --chalk-faint: rgba(242, 239, 229, 0.58);
+  --line-dark: var(--line);
+  --line-dark-strong: var(--line-strong);
+  --chalk-soft: var(--text-2);
+  --chalk-faint: var(--text-3);
 
   --font-ui: 'Saira', 'Segoe UI', sans-serif;
   --font-display: 'Saira Condensed', 'Arial Narrow', sans-serif;
@@ -38,10 +57,10 @@
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --nav-total: calc(var(--nav-height) + var(--safe-bottom));
 
-  --hard-shadow: 0 3px 0 var(--pine-2);
-  --hard-shadow-dark: 0 3px 0 #06150f;
+  --hard-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
+  --hard-shadow-dark: 0 1px 0 rgba(0, 0, 0, 0.45);
 
-  --focus: var(--cobalt);
+  --focus: var(--accent);
   --ease-out: cubic-bezier(0.22, 0.68, 0.24, 1);
 }
 

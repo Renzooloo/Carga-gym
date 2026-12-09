@@ -121,7 +121,7 @@ export default function RoutineHistoryModal({ open = false, onClose }) {
   }
 
   return (
-    <div className="routine-history-backdrop" role="presentation">
+    <div className="routine-history-backdrop theme-carbon" role="presentation">
       <section
         className="routine-history"
         role="dialog"
@@ -317,7 +317,7 @@ export default function RoutineHistoryModal({ open = false, onClose }) {
       </section>
 
       {deleteTarget && (
-        <div className="routine-delete-backdrop" role="presentation">
+        <div className="routine-delete-backdrop theme-carbon" role="presentation">
           <section
             className="routine-delete"
             role="alertdialog"

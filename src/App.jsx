@@ -339,7 +339,13 @@ export default function App() {
         />
       )}
 
-      <div className="shell__content">
+      <div
+        className={`shell__content${
+          ['resumen', 'plan', 'backup', 'admin'].includes(activeView)
+            ? ' theme-stone'
+            : ''
+        }`}
+      >
         {!workoutOpen && (
           <MobileHeader
             isAdmin={isAdmin}

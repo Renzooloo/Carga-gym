@@ -173,12 +173,12 @@ export default function TodayScreen({
 
   return (
     <div
-      className={`today${renewalPending ? ' has-renewal' : ''}${
+      className={`today theme-stone${renewalPending ? ' has-renewal' : ''}${
         isTraining ? ' has-session-note' : ''
       }`}
     >
       {showInstallBanner && (
-        <section className="install-banner" aria-label="Instalar CARGA">
+        <section className="install-banner theme-carbon" aria-label="Instalar CARGA">
           <div className="install-banner__text">
             <Smartphone size={17} aria-hidden="true" />
             <p>
@@ -206,7 +206,7 @@ export default function TodayScreen({
         </section>
       )}
 
-      <section className="hero" aria-labelledby="today-title">
+      <section className="hero theme-carbon" aria-labelledby="today-title">
         <div className="hero__grain" aria-hidden="true" />
 
         <div className="today-context">
