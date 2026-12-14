@@ -1,4 +1,10 @@
 import { clamp, isFiniteNumber, roundTo, slugify, titleParts, uid } from './utils.js'
+import {
+  DEFAULT_REST_SECONDS,
+  DEFAULT_THEME,
+  normalizeRestSeconds,
+  normalizeTheme,
+} from './preferences.js'
 
 const MAX_WEEKS = 4
 export const MAX_DAYS = 6
@@ -258,6 +264,16 @@ function normalizeSession(raw, plan, { cardioEnabled = false } = {}) {
   }
 }
 
+function normalizePreferences(raw) {
+  const source = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}
+  return {
+    theme: normalizeTheme(source.theme ?? DEFAULT_THEME),
+    restSeconds: normalizeRestSeconds(
+      source.restSeconds ?? source.rest ?? DEFAULT_REST_SECONDS,
+    ),
+  }
+}
+
 function normalizeCyclePrompt(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
 
@@ -427,6 +443,7 @@ export function normalizeState(input, { allowSession = true } = {}) {
       : null,
     history,
     cardioEnabled,
+    preferences: normalizePreferences(source.preferences),
     routineStartedAt: normalizeStartedAt(source.routineStartedAt, createdAt),
     weekClears: normalizeWeekClears(source.weekClears),
     cycleSessions: Math.max(

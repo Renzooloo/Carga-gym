@@ -11,10 +11,13 @@ import {
   HardDrive,
   LogIn,
   LogOut,
+  Palette,
   RefreshCw,
   Share,
   ShieldCheck,
+  SlidersHorizontal,
   Smartphone,
+  Timer,
   Upload,
   UserRound,
 } from 'lucide-react'
@@ -24,6 +27,16 @@ import Sheet from '../components/Sheet.jsx'
 import { useToast } from '../components/Toast.jsx'
 import { downloadBackup, readFileAsText } from '../lib/backup.js'
 import { parseBackupText, summarizeState } from '../lib/schema.js'
+import {
+  DEFAULT_REST_SECONDS,
+  DEFAULT_THEME,
+  MAX_REST_SECONDS,
+  MIN_REST_SECONDS,
+  REST_PRESETS,
+  THEMES,
+  normalizeRestSeconds,
+  normalizeTheme,
+} from '../lib/preferences.js'
 import { trackRoutineLoad } from '../lib/supabase.js'
 import {
   formatDateTime,
@@ -60,8 +73,19 @@ export default function BackupScreen({
   const [authBusy, setAuthBusy] = useState(false)
   const [syncing, setSyncing] = useState(false)
   const [installHighlighted, setInstallHighlighted] = useState(false)
+  const [restDraft, setRestDraft] = useState(
+    String(state.preferences?.restSeconds ?? DEFAULT_REST_SECONDS),
+  )
   const summary = summarizeState(state)
   const sessionActive = Boolean(state.session)
+  const activeTheme = normalizeTheme(state.preferences?.theme ?? DEFAULT_THEME)
+  const restSeconds = normalizeRestSeconds(
+    state.preferences?.restSeconds ?? DEFAULT_REST_SECONDS,
+  )
+
+  useEffect(() => {
+    setRestDraft(String(restSeconds))
+  }, [restSeconds])
 
   useEffect(() => {
     if (!scrollToInstall) return undefined
@@ -191,12 +215,38 @@ export default function BackupScreen({
     toast(accepted ? 'CARGA instalada en este dispositivo.' : 'Instalación cancelada.')
   }
 
+  function chooseTheme(theme) {
+    const next = normalizeTheme(theme)
+    if (next === activeTheme) return
+    dispatch({ type: 'SET_THEME', theme: next })
+    const label = THEMES.find((item) => item.id === next)?.label ?? next
+    toast(`Tema aplicado: ${label}`)
+  }
+
+  function chooseRestSeconds(seconds) {
+    const next = normalizeRestSeconds(seconds)
+    setRestDraft(String(next))
+    if (next === restSeconds) return
+    dispatch({ type: 'SET_REST_SECONDS', seconds: next })
+    toast(`Descanso predeterminado: ${next} segundos`)
+  }
+
+  function handleRestSubmit(event) {
+    event.preventDefault()
+    const parsed = Number(restDraft)
+    if (!Number.isFinite(parsed) || parsed <= 0) {
+      toast('Ingresá un tiempo de descanso válido en segundos.', { tone: 'error' })
+      return
+    }
+    chooseRestSeconds(parsed)
+  }
+
   return (
     <div className="backup">
       <header className="screen-head">
         <div>
-          <h1>Respaldo</h1>
-          <p>Tu cuenta y una copia de tus datos, siempre a mano.</p>
+          <h1>Ajustes</h1>
+          <p>Preferencias, respaldo de datos y cuenta en un solo lugar.</p>
         </div>
       </header>
 
@@ -208,6 +258,205 @@ export default function BackupScreen({
         <BookOpen size={16} aria-hidden="true" />
         Ver guía rápida
       </button>
+
+      <section
+        className="backup-card backup-card--main backup-card--preferences"
+        aria-labelledby="preferences-title"
+      >
+        <div className="backup-card__head">
+          <span className="backup-card__icon">
+            <SlidersHorizontal size={22} aria-hidden="true" />
+          </span>
+          <div>
+            <h2 id="preferences-title">Preferencias</h2>
+            <p>
+              Elegí el tema de la app y cuánto descansás entre ejercicios.
+            </p>
+          </div>
+        </div>
+
+        <div className="settings-groups">
+          <div className="advanced-group">
+            <div className="advanced-group__head">
+              <span className="advanced-group__icon">
+                <Palette size={17} aria-hidden="true" />
+              </span>
+              <div>
+                <h3>Tema de la aplicación</h3>
+                <p>Elegí cómo se ve CARGA. El cambio se aplica al instante.</p>
+              </div>
+            </div>
+            <div
+              className="theme-options"
+              role="group"
+              aria-label="Tema de la aplicación"
+            >
+              {THEMES.map((theme) => {
+                const selected = activeTheme === theme.id
+                return (
+                  <button
+                    key={theme.id}
+                    type="button"
+                    className={`theme-option${
+                      selected ? ' is-active' : ''
+                    } theme-option--${theme.id}`}
+                    onClick={() => chooseTheme(theme.id)}
+                    aria-pressed={selected}
+                  >
+                    <span className="theme-option__preview" aria-hidden="true">
+                      <span className="theme-option__preview-bar" />
+                      <span className="theme-option__preview-body">
+                        <span className="theme-option__preview-card" />
+                        <span className="theme-option__preview-line" />
+                      </span>
+                    </span>
+                    <span className="theme-option__text">
+                      <strong>{theme.label}</strong>
+                      <small>{theme.description}</small>
+                    </span>
+                    <span className="theme-option__check" aria-hidden="true">
+                      {selected && <CheckCircle2 size={18} />}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+
+          <div className="advanced-group">
+            <div className="advanced-group__head">
+              <span className="advanced-group__icon">
+                <Timer size={17} aria-hidden="true" />
+              </span>
+              <div>
+                <h3>Descanso predeterminado</h3>
+                <p>
+                  Segundos que arranca el temporizador al completar un
+                  ejercicio.
+                </p>
+              </div>
+            </div>
+
+            <div
+              className="rest-presets"
+              role="group"
+              aria-label="Accesos rápidos de descanso"
+            >
+              {REST_PRESETS.map((seconds) => (
+                <button
+                  key={seconds}
+                  type="button"
+                  className={`rest-preset${
+                    restSeconds === seconds ? ' is-active' : ''
+                  }`}
+                  onClick={() => chooseRestSeconds(seconds)}
+                  aria-pressed={restSeconds === seconds}
+                >
+                  {seconds}s
+                </button>
+              ))}
+            </div>
+
+            <form className="rest-custom" onSubmit={handleRestSubmit}>
+              <label className="rest-custom__field">
+                <span>Ajuste manual</span>
+                <div className="rest-custom__control">
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={MIN_REST_SECONDS}
+                    max={MAX_REST_SECONDS}
+                    step={5}
+                    value={restDraft}
+                    onChange={(event) => setRestDraft(event.target.value)}
+                    aria-label="Descanso predeterminado en segundos"
+                  />
+                  <span>segundos</span>
+                </div>
+              </label>
+              <button type="submit" className="btn btn--ghost btn--small">
+                Aplicar
+              </button>
+            </form>
+            <p className="advanced-group__hint">
+              Valor actual: <strong>{restSeconds} s</strong>. El botón +30 s
+              sigue disponible durante el descanso.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section
+        className="backup-card backup-card--main"
+        aria-labelledby="backup-title"
+      >
+        <div className="backup-card__head">
+          <span className="backup-card__icon">
+            <HardDrive size={22} aria-hidden="true" />
+          </span>
+          <div>
+            <h2 id="backup-title">Respaldo de datos</h2>
+            <p>
+              Exportá un JSON para no perder el plan, los pesos ni el historial
+              si cambiás de teléfono o borrás los datos del sitio. El respaldo
+              incluye tus preferencias de tema y descanso.
+            </p>
+          </div>
+        </div>
+
+        <div className="backup-card__actions">
+          <button type="button" className="btn btn--primary btn--block" onClick={handleExport}>
+            <Download size={19} aria-hidden="true" />
+            Exportar respaldo (JSON)
+          </button>
+          <button
+            type="button"
+            className="btn btn--ghost btn--block"
+            onClick={() => fileRef.current?.click()}
+          >
+            <Upload size={19} aria-hidden="true" />
+            Importar respaldo (JSON)
+          </button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept=".json,application/json"
+            className="sr-only"
+            onChange={handleFile}
+            tabIndex={-1}
+          />
+        </div>
+
+        {importError && (
+          <div className="inline-error" role="alert">
+            <CircleAlert size={18} aria-hidden="true" />
+            <p>{importError}</p>
+          </div>
+        )}
+
+        <dl className="backup-stats">
+          <div>
+            <dt>Plan</dt>
+            <dd>
+              {summary.weeks} semanas · {summary.exercises} ejercicios
+            </dd>
+          </div>
+          <div>
+            <dt>Historial</dt>
+            <dd>{summary.history} sesiones</dd>
+          </div>
+          <div>
+            <dt>Última exportación</dt>
+            <dd>
+              {state.meta.lastExportedAt
+                ? `${formatShortDate(state.meta.lastExportedAt)} · ${formatRelative(
+                    state.meta.lastExportedAt,
+                  )}`
+                : 'Todavía no exportaste'}
+            </dd>
+          </div>
+        </dl>
+      </section>
 
       <section
         className="backup-card backup-card--account"
@@ -297,74 +546,6 @@ export default function BackupScreen({
             Importar nueva rutina
           </button>
         </div>
-      </section>
-
-      <section className="backup-card backup-card--main" aria-labelledby="backup-title">
-        <div className="backup-card__head">
-          <span className="backup-card__icon">
-            <HardDrive size={22} aria-hidden="true" />
-          </span>
-          <div>
-            <h2 id="backup-title">Guardá una copia</h2>
-            <p>
-              Exportá un JSON para no perder el plan, los pesos ni el historial si
-              cambiás de teléfono o borrás los datos del sitio.
-            </p>
-          </div>
-        </div>
-
-        <div className="backup-card__actions">
-          <button type="button" className="btn btn--primary btn--block" onClick={handleExport}>
-            <Download size={19} aria-hidden="true" />
-            Exportar respaldo (JSON)
-          </button>
-          <button
-            type="button"
-            className="btn btn--ghost btn--block"
-            onClick={() => fileRef.current?.click()}
-          >
-            <Upload size={19} aria-hidden="true" />
-            Importar respaldo (JSON)
-          </button>
-          <input
-            ref={fileRef}
-            type="file"
-            accept=".json,application/json"
-            className="sr-only"
-            onChange={handleFile}
-            tabIndex={-1}
-          />
-        </div>
-
-        {importError && (
-          <div className="inline-error" role="alert">
-            <CircleAlert size={18} aria-hidden="true" />
-            <p>{importError}</p>
-          </div>
-        )}
-
-        <dl className="backup-stats">
-          <div>
-            <dt>Plan</dt>
-            <dd>
-              {summary.weeks} semanas · {summary.exercises} ejercicios
-            </dd>
-          </div>
-          <div>
-            <dt>Historial</dt>
-            <dd>{summary.history} sesiones</dd>
-          </div>
-          <div>
-            <dt>Última exportación</dt>
-            <dd>
-              {state.meta.lastExportedAt
-                ? `${formatShortDate(state.meta.lastExportedAt)} · ${formatRelative(
-                    state.meta.lastExportedAt,
-                  )}`
-                : 'Todavía no exportaste'}
-            </dd>
-          </div>
-        </dl>
       </section>
 
       <section

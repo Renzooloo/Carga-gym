@@ -38,25 +38,25 @@ export function PlateGlyph({ size = 24, className = '' }) {
         cx="32"
         cy="32"
         r="30"
-        fill="#14342B"
+        fill="var(--logo-plate, #14342B)"
         mask={`url(#${maskId})`}
       />
       <circle
         cx="32"
         cy="32"
         r="28"
-        stroke="#F5F2EB"
+        stroke="var(--logo-stroke, #F5F2EB)"
         strokeWidth="1.8"
       />
       <path
         d={GRIP_PATH}
-        stroke="#F5F2EB"
+        stroke="var(--logo-stroke, #F5F2EB)"
         strokeWidth="1.5"
         strokeLinejoin="round"
       />
       <path
         d={GRIP_PATH}
-        stroke="#F5F2EB"
+        stroke="var(--logo-stroke, #F5F2EB)"
         strokeWidth="1.5"
         strokeLinejoin="round"
         transform="translate(0 64) scale(1 -1)"
@@ -65,7 +65,7 @@ export function PlateGlyph({ size = 24, className = '' }) {
         cx="32"
         cy="32"
         r="8.4"
-        stroke="#F2C94C"
+        stroke="var(--logo-mark, #F2C94C)"
         strokeWidth="2.8"
       />
     </svg>

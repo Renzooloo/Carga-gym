@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import {
   Check,
+  ChevronDown,
   Play,
   Smartphone,
   StickyNote,
@@ -231,8 +232,18 @@ export default function TodayScreen({
                 />
               ))}
             </span>
+            <ChevronDown
+              className="today-context__chevron"
+              size={14}
+              strokeWidth={1.9}
+              aria-hidden="true"
+            />
           </button>
-          <span className="today-context__pill">
+          <span
+            className={`today-context__pill${
+              completedCount > 0 ? ' is-done' : ''
+            }`}
+          >
             {completedCount}/{week.days.length} días
           </span>
         </div>

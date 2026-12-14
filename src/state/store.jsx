@@ -12,6 +12,15 @@ import { clamp, roundTo, slugify, titleParts, uid } from '../lib/utils.js'
 import { loadState, saveState } from '../lib/storage.js'
 import { MAX_DAYS, normalizeState } from '../lib/schema.js'
 import {
+  DEFAULT_REST_SECONDS,
+  DEFAULT_THEME,
+  applyTheme,
+  normalizeRestSeconds,
+  normalizeTheme,
+  writeStoredRestSeconds,
+  writeStoredTheme,
+} from '../lib/preferences.js'
+import {
   fetchUserData,
   isSupabaseConfigured,
   signInWithGoogle,
@@ -61,6 +70,10 @@ export function createInitialState() {
     session: null,
     history: [],
     cardioEnabled: false,
+    preferences: {
+      theme: DEFAULT_THEME,
+      restSeconds: DEFAULT_REST_SECONDS,
+    },
     routineStartedAt: new Date().toISOString(),
     weekClears: {},
     cycleSessions: 0,
@@ -968,6 +981,24 @@ function reducer(state, action) {
       }
     }
 
+    case 'SET_THEME': {
+      const theme = normalizeTheme(action.theme)
+      if (state.preferences?.theme === theme) return state
+      return {
+        ...state,
+        preferences: { ...state.preferences, theme },
+      }
+    }
+
+    case 'SET_REST_SECONDS': {
+      const restSeconds = normalizeRestSeconds(action.seconds)
+      if (state.preferences?.restSeconds === restSeconds) return state
+      return {
+        ...state,
+        preferences: { ...state.preferences, restSeconds },
+      }
+    }
+
     case 'SET_CARDIO_ENABLED': {
       const enabled = Boolean(action.enabled)
       return {
@@ -1452,6 +1483,15 @@ export function StoreProvider({ children }) {
     const result = saveState(state)
     if (!result.ok) setStorageError(result.error)
   }, [state])
+
+  useEffect(() => {
+    const theme = applyTheme(state.preferences?.theme)
+    writeStoredTheme(theme)
+  }, [state.preferences?.theme])
+
+  useEffect(() => {
+    writeStoredRestSeconds(state.preferences?.restSeconds)
+  }, [state.preferences?.restSeconds])
 
   // Al iniciar sesión: si ya había datos locales, se suben tal cual. Si no,
   // se intenta recuperar la nube. Usuario nuevo = plan vacío + onboarding.

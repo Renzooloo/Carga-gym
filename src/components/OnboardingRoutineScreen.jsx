@@ -280,7 +280,7 @@ export default function OnboardingRoutineScreen({ onDone, onClose }) {
             </div>
 
             <p className="onboarding__footnote">
-              Podés importar una rutina nueva más adelante desde Respaldo.
+              Podés importar una rutina nueva más adelante desde Ajustes.
             </p>
           </>
         )}

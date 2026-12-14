@@ -560,6 +560,19 @@
   flex: 1 1 auto;
 }
 
+/* El botón secundario de confirmación se lee como botón real */
+.dialog-actions .btn--ghost {
+  border: 1.5px solid #cbd0db;
+  background: #f3f4f6;
+  color: var(--ink);
+  box-shadow: none;
+}
+
+.dialog-actions .btn--ghost:hover:not(:disabled) {
+  border-color: #b3bcc9;
+  background: #e8eaee;
+}
+
 /* Avisos */
 .notice {
   display: flex;

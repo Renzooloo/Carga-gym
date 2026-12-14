@@ -11,9 +11,13 @@ import './styles/base.css'
 import './styles/app.css'
 import './styles/components.css'
 import './styles/screens.css'
+import './styles/theme-carbon.css'
 import App from './App.jsx'
 import { StoreProvider } from './state/store.jsx'
 import { ToastProvider } from './components/Toast.jsx'
+import { applyStoredTheme } from './lib/preferences.js'
+
+applyStoredTheme()
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

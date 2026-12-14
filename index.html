@@ -4,6 +4,20 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#14342B" />
+    <script>
+      try {
+        var savedTheme = window.localStorage.getItem('carga:theme:v1')
+        document.documentElement.dataset.theme =
+          savedTheme === 'carbon-naranja' ? 'carbon-naranja' : 'clasico'
+        if (savedTheme === 'carbon-naranja') {
+          document
+            .querySelector('meta[name="theme-color"]')
+            ?.setAttribute('content', '#0D0E10')
+        }
+      } catch (error) {
+        document.documentElement.dataset.theme = 'clasico'
+      }
+    </script>
     <meta name="description" content="CARGA es tu bitácora de entrenamiento: planificá la rutina, seguí la sesión y guardá tus pesos." />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />

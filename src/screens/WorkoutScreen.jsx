@@ -5,6 +5,7 @@ import {
   Circle,
   CornerUpLeft,
   Flag,
+  Pencil,
   RotateCcw,
   SkipForward,
   Timer,
@@ -56,6 +57,7 @@ export default function WorkoutScreen({ onClose, onFinish, onDiscard }) {
   const stats = sessionStats(session)
   const activeWeight = getEffectiveWeight(state, active)
   const parts = weightParts(activeWeight)
+  const restSeconds = state.preferences?.restSeconds ?? 90
 
   const nextCursor = session ? getNextCursor(state) : null
   const nextDay =
@@ -139,12 +141,12 @@ export default function WorkoutScreen({ onClose, onFinish, onDiscard }) {
     dispatch({ type: 'COMPLETE_EXERCISE', id: active.id })
     const hasMore = stats.pending > 1
     if (hasMore) {
-      dispatch({ type: 'START_REST', seconds: 90 })
+      dispatch({ type: 'START_REST', seconds: restSeconds })
     }
     haptic(12)
     setAnnouncement(
       hasMore
-        ? `${active.name} completado. Descanso de 90 segundos.`
+        ? `${active.name} completado. Descanso de ${restSeconds} segundos.`
         : `${active.name} completado.`,
     )
   }
@@ -348,6 +350,11 @@ export default function WorkoutScreen({ onClose, onFinish, onDiscard }) {
                 'Tocá para ajustar'
               )}
             </span>
+            <Pencil
+              className="weight-readout__icon"
+              size={16}
+              aria-hidden="true"
+            />
           </button>
 
           <div className="work-panel__actions">

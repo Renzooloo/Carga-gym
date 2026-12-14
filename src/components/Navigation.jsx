@@ -1,10 +1,10 @@
 import {
-  Archive,
   ChartColumn,
   House,
   ListChecks,
   LogOut,
   ShieldCheck,
+  SlidersHorizontal,
 } from 'lucide-react'
 import Brand from './Brand.jsx'
 import { formatLongDate } from '../lib/format.js'
@@ -13,7 +13,7 @@ export const NAV_ITEMS = [
   { id: 'today', label: 'Hoy', icon: House },
   { id: 'resumen', label: 'Resumen', icon: ChartColumn },
   { id: 'plan', label: 'Plan', icon: ListChecks },
-  { id: 'backup', label: 'Respaldo', icon: Archive },
+  { id: 'backup', label: 'Ajustes', icon: SlidersHorizontal },
 ]
 
 export function MobileHeader({

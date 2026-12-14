@@ -22,9 +22,9 @@ const STEPS = [
       'Revisá tu rutina completa por día, editá ejercicios o series, sumá notas y cargá rutinas nuevas cuando cambies de bloque.',
   },
   {
-    title: 'Respaldo',
+    title: 'Ajustes',
     description:
-      'Tus datos se guardan en el celular para entrenar sin internet y se sincronizan en la nube con tu cuenta de Google.',
+      'Elegí el tema, el descanso predeterminado, exportá tu respaldo y sincronizá tus datos con tu cuenta de Google.',
   },
 ]
 
