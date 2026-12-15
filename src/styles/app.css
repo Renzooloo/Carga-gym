@@ -31,6 +31,13 @@
   padding: 24px 20px 48px;
 }
 
+/* La barra de sesión activa no debe tapar la última tarjeta */
+.view--plan.has-session-bar,
+.view--backup.has-session-bar,
+.view--resumen.has-session-bar {
+  padding-bottom: 110px;
+}
+
 .brand {
   display: inline-flex;
   align-items: center;
@@ -430,6 +437,12 @@
   .view--resumen,
   .view--admin {
     padding: 42px 48px 80px;
+  }
+
+  .view--plan.has-session-bar,
+  .view--backup.has-session-bar,
+  .view--resumen.has-session-bar {
+    padding-bottom: 80px;
   }
 
   .app-banner {

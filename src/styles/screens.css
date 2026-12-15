@@ -1254,8 +1254,14 @@
   left: 0;
   z-index: 35;
   padding: 10px 20px 12px;
-  background: var(--chalk);
-  border-top: 1px solid var(--line-strong);
+  border-top: 1.5px solid var(--pine-3);
+  border-bottom: 1px solid var(--pine-2);
+  background: var(--pine);
+  color: var(--chalk);
+}
+
+.cta-dock--active {
+  border-top-color: var(--yellow);
 }
 
 .cta-dock__session {
@@ -1263,18 +1269,45 @@
   align-items: center;
   gap: 6px;
   margin-bottom: 6px;
-  color: var(--ink-3);
+  color: var(--chalk);
   font-size: 11.5px;
   font-weight: 500;
 }
 
 .cta-dock__session .session-timer {
   margin-left: auto;
-  color: var(--ink);
+  color: var(--yellow);
   font-family: var(--font-display);
   font-size: 16px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+
+/* El CTA principal vive sobre fondo oscuro: amarillo sólido y texto verde profundo */
+.cta-dock .btn--primary {
+  border: 1.5px solid var(--yellow);
+  border-radius: 5px;
+  background: var(--yellow);
+  color: #14261c;
+  box-shadow: none;
+  font-weight: 800;
+}
+
+.cta-dock .btn--primary:hover:not(:disabled) {
+  border-color: #e6c243;
+  background: #e6c243;
+}
+
+.cta-dock .btn--primary:active:not(:disabled) {
+  border-color: #d9b53a;
+  background: #d9b53a;
+  box-shadow: none;
+}
+
+.cta-dock .btn--primary:disabled {
+  border-color: var(--pine-3);
+  background: var(--pine-3);
+  color: var(--chalk-faint);
 }
 
 /* Selector de día */
@@ -2906,9 +2939,14 @@
     position: static;
     grid-column: 2;
     grid-row: 4;
-    padding: 14px 0 0;
-    border-top: 1px solid var(--line-strong);
-    background: transparent;
+    padding: 14px 16px 16px;
+    border: 1.5px solid var(--pine-3);
+    border-radius: 5px;
+    background: var(--pine);
+  }
+
+  .cta-dock--active {
+    border-top-color: var(--yellow);
   }
 
   .cta-dock__session {

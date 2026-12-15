@@ -1207,3 +1207,91 @@
 .recent-note--cardio {
   border-left-color: var(--yellow);
 }
+
+/* Barra compacta de sesión activa */
+.active-session-bar {
+  position: fixed;
+  right: 8px;
+  bottom: calc(var(--nav-total) + 8px);
+  left: 8px;
+  z-index: 45;
+  display: flex;
+  min-height: 46px;
+  align-items: center;
+  gap: 9px;
+  padding: 0 12px;
+  border: 1.5px solid var(--line-dark-strong);
+  border-radius: 5px;
+  background: var(--pine);
+  color: #f5f2eb;
+  cursor: pointer;
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  text-align: left;
+  transition:
+    background-color 140ms var(--ease-out),
+    border-color 140ms var(--ease-out),
+    transform 110ms var(--ease-out);
+}
+
+.active-session-bar:hover {
+  background: var(--pine-2);
+  border-color: var(--line-dark-strong);
+}
+
+.active-session-bar:active {
+  transform: translateY(1px);
+}
+
+.active-session-bar:focus-visible {
+  outline: 2px solid var(--yellow);
+  outline-offset: 2px;
+}
+
+.active-session-bar__dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--yellow);
+}
+
+.active-session-bar__label {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  color: #f5f2eb;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.active-session-bar.is-resting .active-session-bar__label {
+  color: var(--yellow);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.active-session-bar__time {
+  flex: none;
+  color: #f5f2eb;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.active-session-bar__arrow {
+  flex: none;
+  color: var(--yellow);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+@media (min-width: 1024px) {
+  .active-session-bar {
+    display: none;
+  }
+}

@@ -519,7 +519,7 @@ export default function TodayScreen({
         </section>
       )}
 
-      <div className="cta-dock">
+      <div className={`cta-dock${isTraining ? ' cta-dock--active' : ''}`}>
         {isTraining && (
           <p className="cta-dock__session">
             <Timer size={15} aria-hidden="true" />

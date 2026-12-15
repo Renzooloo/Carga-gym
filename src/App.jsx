@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { RefreshCw, TriangleAlert, X } from 'lucide-react'
 import { useRegisterSW } from 'virtual:pwa-register/react'
+import ActiveSessionBar from './components/ActiveSessionBar.jsx'
 import AdminPanel from './components/AdminPanel.jsx'
 import Brand from './components/Brand.jsx'
 import CycleCompletedModal from './components/CycleCompletedModal.jsx'
@@ -74,6 +75,12 @@ export default function App() {
     (state.routineHistory?.length ?? 0) === 0
   const navLocked = isBrandNew
   const activeView = navLocked ? 'today' : view
+  const showSessionBar =
+    Boolean(state.session) &&
+    !workoutOpen &&
+    (activeView === 'resumen' ||
+      activeView === 'plan' ||
+      activeView === 'backup')
   const showInstallBanner =
     planDays.length > 0 &&
     !install.installed &&
@@ -368,7 +375,7 @@ export default function App() {
           id="main"
           className={`view view--${activeView}${
             navLocked ? ' view--locked' : ''
-          }`}
+          }${showSessionBar ? ' has-session-bar' : ''}`}
         >
           {activeView === 'today' && (
             <TodayScreen
@@ -399,6 +406,13 @@ export default function App() {
           )}
           {activeView === 'admin' && isAdmin && <AdminPanel />}
         </main>
+
+        {showSessionBar && (
+          <ActiveSessionBar
+            session={state.session}
+            onOpen={() => setWorkoutOpen(true)}
+          />
+        )}
 
         {!workoutOpen && !navLocked && (
           <BottomNav view={view} onChange={changeView} />
