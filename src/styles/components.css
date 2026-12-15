@@ -1220,7 +1220,7 @@
   align-items: center;
   gap: 9px;
   padding: 0 12px;
-  border: 1.5px solid var(--line-dark-strong);
+  border: 1.5px solid var(--yellow);
   border-radius: 5px;
   background: var(--pine);
   color: #f5f2eb;
@@ -1236,7 +1236,7 @@
 
 .active-session-bar:hover {
   background: var(--pine-2);
-  border-color: var(--line-dark-strong);
+  border-color: var(--yellow);
 }
 
 .active-session-bar:active {

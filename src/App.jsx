@@ -390,7 +390,6 @@ export default function App() {
           {activeView === 'resumen' && <ResumenScreen />}
           {activeView === 'plan' && (
             <PlanScreen
-              onOpenSession={() => setWorkoutOpen(true)}
               onOpenRoutine={() => setRoutineOpen(true)}
               onCreateManual={handleCreateManualRoutine}
               editDayRequest={planEditRequest}

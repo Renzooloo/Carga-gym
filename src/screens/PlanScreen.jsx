@@ -22,7 +22,6 @@ import { MAX_DAYS } from '../lib/schema.js'
 import { formatWeight } from '../lib/format.js'
 
 export default function PlanScreen({
-  onOpenSession,
   onOpenRoutine,
   onCreateManual,
   editDayRequest,
@@ -135,14 +134,11 @@ export default function PlanScreen({
       <RoutineRenewalCard onOpenRoutine={onOpenRoutine} />
 
       {sessionActive && (
-        <div className="notice notice--dark">
+        <div className="notice notice--dark plan__session-notice">
           <p>
             <Timer size={16} aria-hidden="true" />
             Hay una sesión en curso. Terminá o descartala para editar el plan.
           </p>
-          <button type="button" className="text-button" onClick={onOpenSession}>
-            Ir al entrenamiento
-          </button>
         </div>
       )}
 
